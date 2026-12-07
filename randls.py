@@ -15,7 +15,9 @@ error estimate).
 
 Conventions
 -----------
-* A may be a dense numpy array (m x n) or a scipy.sparse matrix; b is a 1-D array.
+* A may be a dense numpy array (m x n) or a scipy.sparse matrix; b is a 1-D array (m,)
+  or a block of right-hand sides B (m x k).  With k > 1 every method shares one sketch /
+  one factorization across the columns and returns X (n x k).
 * Every solver returns (x, info) where info is a dict with iteration counts and a
   timing breakdown (seconds), so experiments can report where time goes.
 * Never form A R^{-1} or R^{-1}: every R^{-1} / R^{-T} is a triangular solve.
@@ -43,6 +45,7 @@ __all__ = [
     "sparse_sign", "sketch_and_factor", "sas", "iterative_sketch", "spir",
     "cqrrpt", "cqrrpt_lstsq", "qr_lstsq", "svd_lstsq", "qrcp_lstsq",
     "forward_error", "residual_suboptimality", "backward_error_kw",
+    "RowBlockedCSR", "as_operator",
 ]
 
 
@@ -62,11 +65,111 @@ def _trsv_upper(R, v, trans=False):
 
 
 def _matvec(A, x):
-    return A @ x
+    # reuse=True: the result lives in the operator's buffer until its next product; every
+    # internal caller consumes it at once (b - A x, A^T (A p), ...).
+    return A.matvec(x, reuse=True) if isinstance(A, RowBlockedCSR) else A @ x
 
 
 def _rmatvec(A, r):
-    return A.T @ r
+    return A.rmatvec(r) if isinstance(A, RowBlockedCSR) else A.T @ r
+
+
+try:                                   # in-place CSR kernels (y += A x); private but long-stable
+    from scipy.sparse import _sparsetools as _st
+except ImportError:                    # pragma: no cover
+    _st = None
+
+_POOL = {}
+
+
+def _pool(workers):
+    """A persistent thread pool per size (creating one per matvec would cost more than the work)."""
+    from concurrent.futures import ThreadPoolExecutor
+    if workers not in _POOL:
+        _POOL[workers] = ThreadPoolExecutor(workers)
+    return _POOL[workers]
+
+
+def _workers():
+    import os
+    return SKETCH_THREADS or os.cpu_count() or 1
+
+
+class RowBlockedCSR:
+    """
+    A sparse CSR matrix split into row blocks, so that A @ X and A^T @ R run on several
+    threads (scipy's sparse kernels are single-threaded but release the GIL).
+
+        A X     = [A_1 X; A_2 X; ...]          (blocks write disjoint row ranges)
+        A^T R   = sum_k A_k^T R_k              (one partial sum per block, then added)
+
+    Why (implementation, not mathematics): dense methods get a multithreaded BLAS; without
+    this, sparse SPIR would be timed on 1 core against CQRRPT on all cores.  The blocks are
+    views of A's arrays (no copy of the nonzeros).  Results equal A @ X / A.T @ R up to the
+    order of floating-point additions.
+
+    A X writes straight into a preallocated output with scipy's in-place CSR kernel when it
+    is available: allocating a fresh m x k result on every product (page faults) was 6x
+    slower than the arithmetic for k = 50.
+    """
+
+    def __init__(self, A, workers=None):
+        A = A.tocsr().astype(np.float64)
+        self.A, self.shape, self.nnz = A, A.shape, A.nnz
+        self._buf = None
+        self.workers = workers or _workers()
+        m, n = A.shape
+        B = -(-m // self.workers)
+        self.blocks = []
+        for a in range(0, m, B):
+            b = min(a + B, m)
+            p0, p1 = A.indptr[a], A.indptr[b]
+            self.blocks.append((a, b, sp.csr_matrix(
+                (A.data[p0:p1], A.indices[p0:p1], A.indptr[a:b + 1] - p0), shape=(b - a, n))))
+
+    def matvec(self, X, reuse=False):
+        shape = (self.shape[0],) + np.shape(X)[1:]
+        if reuse and self._buf is not None and self._buf.shape == shape:
+            out = self._buf
+        else:
+            out = np.empty(shape)
+            if reuse:
+                self._buf = out
+        if _st is None:
+            def f(t):
+                a, b, Ab = t
+                out[a:b] = Ab @ X
+        else:
+            Xc = np.ascontiguousarray(X, dtype=np.float64).ravel()
+            nv = 1 if np.ndim(X) == 1 else X.shape[1]
+            n = self.shape[1]
+
+            def f(t):
+                a, b, Ab = t
+                o = out[a:b]
+                o[...] = 0.0
+                if nv == 1:
+                    _st.csr_matvec(b - a, n, Ab.indptr, Ab.indices, Ab.data, Xc, o.ravel())
+                else:
+                    _st.csr_matvecs(b - a, n, nv, Ab.indptr, Ab.indices, Ab.data, Xc, o.ravel())
+        list(_pool(self.workers).map(f, self.blocks))
+        return out
+
+    def rmatvec(self, R):
+        return sum(_pool(self.workers).map(lambda t: t[2].T @ R[t[0]:t[1]], self.blocks))
+
+    def __matmul__(self, X):
+        return self.matvec(X)
+
+
+def as_operator(A, min_nnz: int = 200_000):
+    """Dense A -> A.  Sparse A -> RowBlockedCSR (threaded products) when it is big enough
+    for threading to pay off, else CSR."""
+    if not sp.issparse(A):
+        return A
+    if A.nnz >= min_nnz and _workers() > 1:
+        return RowBlockedCSR(A)
+    return A.tocsr()
 
 
 # ----------------------------------------------------------------------------
@@ -116,13 +219,27 @@ def _apply_sketch(S, A):
     Row-major A: one block per worker, no copies.
     Result is identical to S @ A up to the order of floating-point additions.
     """
-    if sp.issparse(A):
-        return (S @ A).toarray()
-    import os
-    from concurrent.futures import ThreadPoolExecutor
     m, n = A.shape
     S = S.tocsc()
-    workers = SKETCH_THREADS or os.cpu_count() or 1
+    workers = _workers()
+    if sp.issparse(A):
+        # Sparse A: S A = sum_k S[:, rows_k] A[rows_k, :], sparse-times-sparse per row block,
+        # each worker accumulating a dense d x n partial sum (threaded for the same reason).
+        if A.nnz < 200_000 or workers == 1:
+            return (S @ A).toarray()
+        Ac = A.tocsr()
+        B = -(-m // workers)
+
+        def sblock(a):
+            b = min(a + B, m)
+            p0, p1 = S.indptr[a], S.indptr[b]
+            Sb = sp.csc_matrix((S.data[p0:p1], S.indices[p0:p1], S.indptr[a:b + 1] - p0),
+                               shape=(S.shape[0], b - a))
+            q0, q1 = Ac.indptr[a], Ac.indptr[b]
+            Ab = sp.csr_matrix((Ac.data[q0:q1], Ac.indices[q0:q1], Ac.indptr[a:b + 1] - q0),
+                               shape=(b - a, n))
+            return (Sb @ Ab).toarray()
+        return sum(_pool(workers).map(sblock, range(0, m, B)))
     if A.flags.c_contiguous:
         B = -(-m // workers)
     else:
@@ -149,14 +266,13 @@ def _apply_sketch(S, A):
             acc += block(a)
         return acc
 
-    with ThreadPoolExecutor(workers) as ex:
-        return sum(ex.map(run, groups))
+    return sum(_pool(workers).map(run, groups))
 
 
 # ----------------------------------------------------------------------------
 # Shared front end: sketch once, factor once (Alg. 2 lines 1-4)
 # ----------------------------------------------------------------------------
-def sketch_and_factor(A, b, d: int, zeta: int, rng=None, seed=None):
+def sketch_and_factor(A, b, d: int, zeta: int, rng=None, seed=None, warn: bool = True):
     """
     Draw S (d x m), form [SA, Sb], and compute R and x0 = argmin ||S(b - A x)||.
 
@@ -164,25 +280,32 @@ def sketch_and_factor(A, b, d: int, zeta: int, rng=None, seed=None):
         [SA Sb] = Q [[R, z], [0, rho]]   =>   z = Q_1^T (Sb),   x0 = R^{-1} z,
     and rho = ||S(b - A x0)|| is the sketched residual of the sketch-and-solve solution.
 
+    Multiple right-hand sides: b of shape (m, k) gives [SA SB] (d x (n+k)), Z = Q_1^T SB,
+    X0 = R^{-1} Z (n x k) and rho = per-column sketched residual norms.
+
     Returns dict with keys R, x0, rho, S, timings.
     """
     rng = _rng(rng, seed)
     m, n = A.shape
     if d <= n:
         raise ValueError(f"sketch size d={d} must exceed n={n}")
+    B = np.asarray(b, dtype=np.float64).reshape(m, -1)
+    k = B.shape[1]
     t0 = time.perf_counter()
     S = sparse_sign(d, m, zeta, rng=rng)
     t1 = time.perf_counter()
-    Y = np.empty((d, n + 1), order="F")
+    Y = np.empty((d, n + k), order="F")
     Y[:, :n] = _apply_sketch(S, A)
-    Y[:, n] = S @ b
+    Y[:, n:] = S @ B
     t2 = time.perf_counter()
     Raug = sla.qr(Y, mode="r", overwrite_a=True, check_finite=False)[0]
     R = np.triu(Raug[:n, :n])
-    z = Raug[:n, n].copy()
-    rho = abs(Raug[n, n]) if Raug.shape[0] > n else 0.0
+    z = Raug[:n, n:].copy()
+    rho = np.linalg.norm(np.triu(Raug[n:, n:]), axis=0) if Raug.shape[0] > n else np.zeros(k)
+    if np.ndim(b) == 1:
+        z, rho = z[:, 0], float(rho[0])
     diag = np.abs(np.diag(R))
-    if diag.min() <= EPS * diag.max() * n:
+    if warn and diag.min() <= EPS * diag.max() * n:
         warnings.warn("Sketch is numerically rank deficient: R is (near) singular. "
                       "SAS/SPIR/iterative sketching assume full column rank; use cqrrpt_lstsq.",
                       RuntimeWarning, stacklevel=2)
@@ -223,7 +346,7 @@ def sas(A, b, gamma: float = 4.0, zeta: int = 4, rng=None, seed=None):
 def iterative_sketch(A, b, gamma: float = 20.0, zeta: int = 8, variant: str = "momentum",
                      eta: float | None = None, iters: int | None = None,
                      tol: float | None = None, rng=None, seed=None, return_history=False,
-                     x_true=None):
+                     x_true=None, sketch=None):
     """
     Iterative sketching (Epperly 2024 form):
         x_{i+1} = x_i + alpha * (R^T R)^{-1} A^T (b - A x_i) + beta * (x_i - x_{i-1}),
@@ -239,11 +362,16 @@ def iterative_sketch(A, b, gamma: float = 20.0, zeta: int = 8, variant: str = "m
              test with tol ~ u may never fire on ill-conditioned problems.
     tol:     optional early stop when ||x_{i+1} - x_i|| <= tol * ||x_{i+1}||.
     No inner products are needed in the iteration itself.
+    b may be (m,) or (m, k): the k iterations run together (matrix-matrix products).
+    sketch:  optional output of sketch_and_factor(A, b, ...) to reuse (adaptive_lstsq does
+             this after inspecting R); gamma/zeta are then taken from it.
     """
     m, n = A.shape
-    d = _d_from_gamma(gamma, n)
-    out = sketch_and_factor(A, b, d, zeta, rng=rng, seed=seed)
+    out = sketch if sketch is not None else \
+        sketch_and_factor(A, b, _d_from_gamma(gamma, n), zeta, rng=rng, seed=seed)
+    d, zeta = out["S"].shape[0], int(round(1 / out["S"].data[0] ** 2))
     R, x = out["R"], out["x0"]
+    A = as_operator(A)                     # threaded products for large sparse A
     if eta is None:
         eta = np.sqrt(n / d)
     e2 = eta * eta
@@ -293,32 +421,43 @@ def _cg_preconditioned_normal(A, R, c, rtol, atol, maxit, hist=None):
     CG on (R^{-T} A^T A R^{-1}) y = c, from y = 0  (Alg. 5).
     Operator application: solve, matvec, matvec, solve  (~4mn + 2n^2 flops).
     Stops when ||residual|| <= max(rtol*||c||, atol) or after maxit iterations.
+
+    c of shape (n, k) runs k independent CG recurrences in lock step: each operator
+    application is one block product A^T (A P) (BLAS-3), while alpha/beta are per column.
+    A column that has converged is frozen (its step length is set to 0).  atol may be a
+    scalar or a length-k array.
     """
-    y = np.zeros_like(c)
-    w = c.copy()
-    p = w.copy()
-    rho = w @ w
-    thresh = max(rtol * np.sqrt(rho), atol)
-    if np.sqrt(rho) <= thresh:
-        return y, 0
+    vec = c.ndim == 1
+    C = c.reshape(c.shape[0], -1)
+    Y = np.zeros_like(C)
+    W = C.copy()
+    P = W.copy()
+    rho = np.einsum("ij,ij->j", W, W)
+    c2 = rho.copy()
+    thresh = np.maximum(rtol * np.sqrt(rho), atol)
+    active = np.sqrt(rho) > thresh
     k = 0
-    for k in range(1, maxit + 1):
-        z = _trsv_upper(R, _rmatvec(A, _matvec(A, _trsv_upper(R, p))), trans=True)
-        a = rho / (p @ z)
-        y += a * p
-        w -= a * z
-        rho_new = w @ w
-        if hist is not None:
-            hist.append(np.sqrt(rho_new / (c @ c)))
-        if np.sqrt(rho_new) <= thresh:
-            break
-        p = w + (rho_new / rho) * p
-        rho = rho_new
-    return y, k
+    if active.any():
+        for k in range(1, maxit + 1):
+            Z = _trsv_upper(R, _rmatvec(A, _matvec(A, _trsv_upper(R, P))), trans=True)
+            pz = np.einsum("ij,ij->j", P, Z)
+            a = np.where(active, rho / np.where(pz > 0, pz, 1.0), 0.0)
+            Y += a * P
+            W -= a * Z
+            rho_new = np.einsum("ij,ij->j", W, W)
+            if hist is not None:
+                hist.append(float(np.max(np.sqrt(rho_new / c2))))
+            active &= np.sqrt(rho_new) > thresh
+            if not active.any():
+                break
+            P = W + np.where(active, rho_new / np.where(rho > 0, rho, 1.0), 0.0) * P
+            rho = rho_new
+    return (Y[:, 0] if vec else Y), k
 
 
 def spir(A, b, gamma: float = 12.0, zeta: int = 8, refinement_steps: int = 2,
-         rtol: float = EPS, maxit: int = 100, rng=None, seed=None, return_history=False):
+         rtol: float = EPS, maxit: int = 100, rng=None, seed=None, return_history=False,
+         sketch=None):
     """
     Sketch-and-precondition with iterative refinement (Epperly-Meier-Nakatsukasa).
 
@@ -335,17 +474,23 @@ def spir(A, b, gamma: float = 12.0, zeta: int = 8, refinement_steps: int = 2,
     is below max(rtol*||c_i||, eps*||R x_i||).  The absolute floor eps*||R x_i|| ~ eps*||A x_i||
     is the rounding level of the full problem; it stops step 2 (whose RHS is already
     rounding-sized) once nothing more can be gained.  maxit caps each inner solve.
+
+    b may be (m,) or (m, k): one sketch, one R, and k CG recurrences run in lock step
+    (block products A^T (A P)), each with its own step lengths and stopping test.
+    sketch: optional output of sketch_and_factor to reuse (see iterative_sketch).
     """
     m, n = A.shape
-    d = _d_from_gamma(gamma, n)
-    out = sketch_and_factor(A, b, d, zeta, rng=rng, seed=seed)
+    out = sketch if sketch is not None else \
+        sketch_and_factor(A, b, _d_from_gamma(gamma, n), zeta, rng=rng, seed=seed)
+    d, zeta = out["S"].shape[0], int(round(1 / out["S"].data[0] ** 2))
     R, x = out["R"], out["x0"]
     t0 = time.perf_counter()
+    A = as_operator(A)                     # threaded products for large sparse A (timed)
     inner, hists = [], []
     for _ in range(refinement_steps):
         r = b - _matvec(A, x)
         c = _trsv_upper(R, _rmatvec(A, r), trans=True)
-        atol = EPS * np.linalg.norm(R @ x)
+        atol = EPS * np.linalg.norm(R @ x, axis=0)
         h = [] if return_history else None
         dy, k = _cg_preconditioned_normal(A, R, c, rtol, atol, maxit, hist=h)
         hists.append(h)
@@ -429,8 +574,7 @@ def cqrrpt(M, gamma: float = 1.25, zeta: int = 4, eps_tol: float = 100 * U_ROUND
     ko = max(ko, 1)
     t2 = time.perf_counter()
     # precondition: M_pre = M[:, J[:ko]] Rsk[:ko,:ko]^{-1}
-    Mk = M[:, J[:ko]]
-    Mk = Mk.toarray() if sp.issparse(Mk) else Mk
+    Mk = M.tocsc()[:, J[:ko]].toarray() if sp.issparse(M) else M[:, J[:ko]]  # sparse M: densified here
     Mpre = np.asfortranarray(Mk, dtype=np.float64)
     Mpre = _blas.dtrsm(1.0, Rsk[:ko, :ko], Mpre, side=1, lower=0, overwrite_b=1)
     G = _blas.dsyrk(1.0, Mpre, trans=1)              # upper triangle of Mpre^T Mpre
@@ -478,6 +622,8 @@ def cqrrpt_lstsq(A, b, gamma: float = 1.25, zeta: int = 4, rank_rule: str = "pap
         x[J[:k]] = y,  x[J[k:]] = 0              (basic solution if k < n; not minimum norm)
     form_q=True uses the explicit Q (as the paper's factorization would).
     refine=True adds one step of iterative refinement with the same factors (experimental).
+    b may be (m,) or (m, k): the factorization is computed once and each extra right-hand
+    side costs one block product M_pre^T B (BLAS-3) plus two small triangular solves.
     stage1_rtol defaults to 'numpy' here (see cqrrpt docstring for why 'paper' misses
     rank deficiency that is exact only up to rounding).
     """
@@ -491,7 +637,7 @@ def cqrrpt_lstsq(A, b, gamma: float = 1.25, zeta: int = 4, rank_rule: str = "pap
     def solve(rhs):
         z = Q.T @ rhs if form_q else _trsv_upper(Rpre, Mpre.T @ rhs, trans=True)
         y = _trsv_upper(Rsk_k, _trsv_upper(Rpre, z))
-        x = np.zeros(n)
+        x = np.zeros((n,) + np.shape(rhs)[1:])
         x[J[:k]] = y
         return x
 
@@ -517,9 +663,11 @@ def qr_lstsq(A, b):
     # Query the optimal workspace: scipy's default lwork is the LAPACK *minimum*, which
     # forces the unblocked (BLAS-2) Householder path and makes dgels ~2-3x slower.
     t0 = time.perf_counter()                      # the copy is counted: every method leaves A intact
-    work, _ = _lapack.dgels_lwork(m, n, 1)
+    nrhs = 1 if np.ndim(b) == 1 else b.shape[1]
+    work, _ = _lapack.dgels_lwork(m, n, nrhs)
     Af = np.array(A, order="F", copy=True)
-    _, x, info = _lapack.dgels(Af, b.copy(), lwork=int(work), overwrite_a=1, overwrite_b=1)
+    _, x, info = _lapack.dgels(Af, np.array(b, order="F", dtype=np.float64), lwork=int(work),
+                               overwrite_a=1, overwrite_b=1)
     if info != 0:
         raise np.linalg.LinAlgError(f"dgels info={info}")
     t = time.perf_counter() - t0

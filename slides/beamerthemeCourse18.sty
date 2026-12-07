@@ -1,0 +1,124 @@
+\ProvidesPackage{beamerthemeCourse18}
+
+\usepackage{xcolor}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{etoolbox}
+\usepackage{graphicx} % Required for the logo
+
+% === COLOR PALETTE ===
+\definecolor{mitred}{HTML}{750014}      % MIT Red (User defined)
+\definecolor{darkgreen}{HTML}{004D33}   % Example block
+\definecolor{deepblue}{HTML}{003366}    % Theorem block
+\definecolor{lighterblue}{HTML}{5A7BA5} % Lemma & Corollary block
+\definecolor{darkteal}{HTML}{005F6A}    % Proof block
+\definecolor{darkviolet}{HTML}{4B0082}  % Definition block
+\definecolor{darkgray}{HTML}{444444}    % Basic block
+
+% === FRAME TITLE ===
+\setbeamercolor{frametitle}{fg=white, bg=mitred}
+\setbeamerfont{frametitle}{size=\Large, series=\bfseries}
+\setbeamertemplate{frametitle}[default][center]
+
+% === TITLE PAGE ===
+\setbeamercolor{title}{fg=white, bg=mitred}
+\setbeamercolor{subtitle}{fg=white}
+\setbeamercolor{author}{fg=black}
+\setbeamercolor{date}{fg=black}
+
+% === LOGO SETUP ===
+% Logo reduced to 2.5cm (50% of previous size)
+\IfFileExists{mit_lockup_std-three-line_rgb_black.png}{
+    \titlegraphic{\includegraphics[width=2.5cm]{mit_lockup_std-three-line_rgb_black.png}}
+}{
+    % Placeholder or empty if file missing
+}
+
+% === LISTS & NUMBERING ===
+\setbeamercolor{item}{fg=mitred}
+\setbeamercolor{enumerate item}{fg=mitred}
+\setbeamercolor{item projected}{fg=white, bg=mitred}
+
+% === FOOTER (Fixed White Color) ===
+\setbeamercolor{footline}{fg=white, bg=mitred}
+\setbeamerfont{footline}{size=\tiny}
+
+\setbeamertemplate{footline}{%
+    \leavevmode%
+    \hbox{%
+        \begin{beamercolorbox}[wd=\paperwidth, ht=2.5ex, dp=1.125ex]{footline}%
+            % === FIX: Force footer links to be white ===
+            \ifdefined\hypersetup
+                \hypersetup{linkcolor=white}
+            \fi
+            \color{white}%
+            \hspace{2ex}%
+            % Left: Author
+            \makebox[0.3\paperwidth][l]{\insertshortauthor}%
+            \hfill%
+            % Center: Title
+            \makebox[0.3\paperwidth][c]{\insertshorttitle}%
+            \hfill%
+            % Right: Slide Numbers
+            \makebox[0.3\paperwidth][r]{\insertframenumber{} / \inserttotalframenumber}%
+            \hspace{2ex}%
+        \end{beamercolorbox}%
+    }%
+    \vskip0pt%
+}
+
+% Remove navigation symbols
+\setbeamertemplate{navigation symbols}{}
+
+% === BLOCK STYLING ===
+% Rounded corners and shadows for ALL blocks
+\setbeamertemplate{blocks}[rounded][shadow=true]
+
+% Basic Block
+\setbeamercolor{block title}{fg=white, bg=darkgray}
+\setbeamercolor{block body}{fg=black, bg=darkgray!15}
+
+% Example Block
+\setbeamercolor{block title example}{fg=white, bg=darkgreen}
+\setbeamercolor{block body example}{fg=black, bg=darkgreen!20}
+
+% Alert Block (Updated to MIT Red)
+\setbeamercolor{block title alerted}{fg=white, bg=mitred}
+\setbeamercolor{block body alerted}{fg=black, bg=mitred!15}
+
+% === THEOREM-LIKE ENVIRONMENTS ===
+% Theorem
+\let\oldtheorem\theorem
+\renewcommand{\theorem}{\setbeamercolor{block title}{fg=white, bg=deepblue}%
+                        \setbeamercolor{block body}{fg=black, bg=deepblue!20}%
+                        \oldtheorem}
+
+% Proof
+\let\oldproof\proof
+\renewcommand{\proof}{\setbeamercolor{block title}{fg=white, bg=darkteal}%
+                      \setbeamercolor{block body}{fg=black, bg=darkteal!20}%
+                      \oldproof}
+
+% Definition
+\let\olddefinition\definition
+\renewcommand{\definition}{\setbeamercolor{block title}{fg=white, bg=darkviolet}%
+                           \setbeamercolor{block body}{fg=black, bg=darkviolet!20}%
+                           \olddefinition}
+
+% Lemma
+\let\oldlemma\lemma
+\renewcommand{\lemma}{\setbeamercolor{block title}{fg=white, bg=lighterblue}%
+                      \setbeamercolor{block body}{fg=black, bg=lighterblue!20}%
+                      \oldlemma}
+
+% Corollary
+\let\oldcorollary\corollary
+\renewcommand{\corollary}{\setbeamercolor{block title}{fg=white, bg=lighterblue}%
+                          \setbeamercolor{block body}{fg=black, bg=lighterblue!20}%
+                          \oldcorollary}
+
+% === QED SYMBOL ===
+\renewcommand{\qedsymbol}{\rule{1.2ex}{1.2ex}}
+
+\mode<presentation> {
+    \usetheme{default}
+}

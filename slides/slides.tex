@@ -1,0 +1,473 @@
+\documentclass{beamer}
+\mode<presentation>
+
+% Use the course theme if available, otherwise fallback
+\usepackage{beamerthemeCourse18}
+\usepackage{hyperref}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{enumerate}
+\usepackage{booktabs}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, calc, shapes.geometric}
+\usefonttheme{serif}
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+
+% ---------- notation (same as randomized_ls_algorithms.tex) ----------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\bA}{\mathbf{A}}
+\newcommand{\bb}{\mathbf{b}}
+\newcommand{\bB}{\mathbf{B}}
+\newcommand{\bx}{\mathbf{x}}
+\newcommand{\br}{\mathbf{r}}
+\newcommand{\bS}{\mathbf{S}}
+\newcommand{\bQ}{\mathbf{Q}}
+\newcommand{\bR}{\mathbf{R}}
+\newcommand{\bc}{\mathbf{c}}
+\newcommand{\bg}{\mathbf{g}}
+\newcommand{\bz}{\mathbf{z}}
+\newcommand{\by}{\mathbf{y}}
+\newcommand{\bv}{\mathbf{v}}
+\newcommand{\bw}{\mathbf{w}}
+\newcommand{\bp}{\mathbf{p}}
+\newcommand{\bM}{\mathbf{M}}
+\newcommand{\bG}{\mathbf{G}}
+\newcommand{\bY}{\mathbf{Y}}
+\newcommand{\bdel}{\boldsymbol{\delta}}
+\newcommand{\nnz}{\operatorname{nnz}}
+\newcommand{\cond}{\kappa}
+\newcommand{\uu}{\mathsf{u}}
+
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+
+\graphicspath{{../results/}}
+
+\hypersetup{
+    colorlinks=true,
+    urlcolor=blue
+}
+
+% TODO: add team member names
+\title[Randomized Least Squares]{Randomized Solvers for Overdetermined Least Squares}
+\subtitle{Sketch-and-Solve, Iterative Sketching, SPIR, CQRRPT --- and a polyalgorithm}
+\author[18.335 Final Project]{18.335 Final Project}
+\date{December 2026}
+
+\begin{document}
+
+%======================================================================
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Outline}
+  \tableofcontents
+\end{frame}
+
+%======================================================================
+\section{Problem and sketching}
+%======================================================================
+
+\begin{frame}{The problem}
+  Given $\bA\in\R^{m\times n}$, $\bb\in\R^m$ with $m\gg n$:
+  \[
+    \bx_\star = \arg\min_{\bx\in\R^n}\norm{\bb-\bA\bx}_2,
+    \qquad \br_\star := \bb-\bA\bx_\star .
+  \]
+  \begin{itemize}
+    \item Assume full column rank and $\cond(\bA)\,\uu\ll 1$, \;
+          $\cond = \sigma_{\max}/\sigma_{\min}$, \; $\uu\approx 1.1\times10^{-16}$.
+    \item Baseline: Householder QR, $\approx 2mn^2-\tfrac23 n^3$ flops, backward stable.
+    \item Best possible forward error (any backward stable solver):
+      \[
+        \frac{\norm{\bx-\bx_\star}}{\norm{\bx_\star}}
+        \lesssim \uu\Bigl(\cond + \cond^2\,\frac{\norm{\br_\star}}{\norm{\bA}\norm{\bx_\star}}\Bigr).
+      \]
+  \end{itemize}
+  \begin{block}{Question}
+    Can a random sketch of $\bA$ make this faster \emph{without} losing that accuracy?
+  \end{block}
+\end{frame}
+
+\begin{frame}{Sketching and subspace embeddings}
+  A sketch is a random $\bS\in\R^{d\times m}$ with $n\le d\ll m$, \; $d=\gamma n$ ($\gamma>1$).
+  \begin{definition}[Subspace embedding]
+    $\bS$ embeds a subspace $V$ with distortion $\eta\in(0,1)$ if
+    \[
+      (1-\eta)\norm{\bv}\le\norm{\bS\bv}\le(1+\eta)\norm{\bv}\qquad\forall\,\bv\in V.
+    \]
+  \end{definition}
+  \begin{itemize}
+    \item Usually $V=\operatorname{range}(\bA)$ or $\operatorname{range}([\bA\ \bb])$.
+    \item Gaussian heuristic (Marchenko--Pastur): $\eta\approx\sqrt{n/d}=1/\sqrt{\gamma}$.
+    \item \textbf{Sparse sign embedding}: each column of $\bS$ has $\zeta$ nonzeros
+          $\pm1/\sqrt{\zeta}$ in distinct random rows.
+          Forming $\bS\bA$ costs $\approx 2\zeta\,\nnz(\bA)$ flops.
+          $\zeta=1$ is CountSketch; the papers use $\zeta=4$ or $8$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Two facts used by every method}
+  \begin{lemma}[Singular values survive sketching]
+    If $\bS$ embeds $\operatorname{range}(\bA)$ with distortion $\eta$, then
+    $(1-\eta)\sigma_i(\bA)\le\sigma_i(\bS\bA)\le(1+\eta)\sigma_i(\bA)$.
+    So the small $d\times n$ matrix $\bS\bA$ estimates $\cond(\bA)$ and the numerical rank.
+  \end{lemma}
+  \begin{lemma}[The sketch gives a preconditioner]
+    Let $\bS\bA=\bQ\bR$ (economy QR). Then
+    \[
+      \cond(\bA\bR^{-1})\le\frac{1+\eta}{1-\eta},
+      \qquad
+      \operatorname{eig}\bigl(\bR^{-\top}\bA^\top\bA\bR^{-1}\bigr)\subset
+      \bigl[(1+\eta)^{-2},(1-\eta)^{-2}\bigr],
+    \]
+    \emph{independent of $\cond(\bA)$}.
+  \end{lemma}
+  \begin{alertblock}{Implementation rule}
+    Never form $\bA\bR^{-1}$ or $\bR^{-1}$: apply them by triangular solves ($n^2$ flops each).
+  \end{alertblock}
+\end{frame}
+
+%======================================================================
+\section{Four randomized solvers}
+%======================================================================
+
+\begin{frame}{1. Sketch-and-solve (SAS)}
+  Solve the small problem $\min_\bx\norm{\bS(\bb-\bA\bx)}$ exactly
+  {\small(Sarl\'os 2006; Drineas et al.\ 2011)}.
+  \begin{block}{Algorithm}
+    \small
+    \begin{algorithmic}[1]
+      \State Draw $\bS$; \ $\bY\gets\bS\bA$, \ $\bc\gets\bS\bb$ \Comment{one pass over $\bA$}
+      \State Economy QR $\bY=\bQ\bR$ \Comment{$\approx 2dn^2$ flops}
+      \State $\widehat\bx\gets\bR^{-1}(\bQ^\top\bc)$ \Comment{triangular solve}
+    \end{algorithmic}
+  \end{block}
+  \begin{itemize}
+    \item Cost $\approx 2\zeta\,\nnz(\bA)+2dn^2$: one pass, no iteration.
+    \item $\widehat\bx$ and $\bR$ are step 0 of the next two methods.
+    \item Typical $d\in[2n,4n]$, $\zeta=4$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{SAS: good residual, possibly bad $\bx$}
+  \begin{itemize}
+    \item \textbf{Residual} (embedding on $\operatorname{range}([\bA\ \bb])$):
+      \[
+        \norm{\bb-\bA\widehat\bx}\le\tfrac{1+\eta}{1-\eta}\norm{\br_\star},
+        \qquad
+        \text{sharper: } \norm{\bb-\bA\widehat\bx}^2\le\Bigl(1+\tfrac{9\eta^2}{(1-\eta)^4}\Bigr)\norm{\br_\star}^2 .
+      \]
+      Gaussian $\bS$: $\mathbb{E}\norm{\bb-\bA\widehat\bx}^2=\bigl(1+\tfrac{n}{d-n-1}\bigr)\norm{\br_\star}^2$.
+    \item \textbf{Forward error}:
+      \[
+        \frac{\norm{\widehat\bx-\bx_\star}}{\norm{\bx_\star}}
+        \le\frac{2\eta+\eta^2}{(1-\eta)^2}\;\cond(\bA)\,\frac{\norm{\br_\star}}{\norm{\bA}\norm{\bx_\star}} .
+      \]
+  \end{itemize}
+  \begin{alertblock}{Takeaway}
+    The error is $O(\eta)$, and $\eta\sim d^{-1/2}$ shrinks slowly.
+    SAS suits a modest residual target, not an accurate $\bx$ on ill-conditioned problems
+    with large residual.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{2. Iterative sketching with momentum}
+  Use $\bR^\top\bR\approx\bA^\top\bA$ as an approximate Hessian, with the \emph{true} residual
+  and heavy-ball momentum {\small(Pilanci--Wainwright 2016; Ozaslan et al.\ 2019; Epperly 2024)}.
+  \begin{block}{Algorithm}
+    \small
+    \begin{algorithmic}[1]
+      \State Setup as SAS; \ $\bx_0\gets\bR^{-1}(\bQ^\top\bc)$; \ $\bx_{-1}\gets\bx_0$
+      \State $\eta\gets\sqrt{n/d}$; \ $\alpha\gets(1-\eta^2)^2$; \ $\beta\gets\eta^2$
+      \For{$i=0,1,\dots,q-1$}
+        \State $\br_i\gets\bb-\bA\bx_i$ \Comment{recomputed every step}
+        \State $\bdel_i\gets(\bR^\top\bR)^{-1}\bA^\top\br_i$ \Comment{two triangular solves}
+        \State $\bx_{i+1}\gets\bx_i+\alpha\,\bdel_i+\beta\,(\bx_i-\bx_{i-1})$
+      \EndFor
+    \end{algorithmic}
+  \end{block}
+  \begin{itemize}
+    \item Per step $\approx 4mn+2n^2$ flops and \textbf{no inner products}.
+    \item Paper's setting: $d=20n$, $\zeta=8$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Why these $\alpha,\beta$; cost and stability}
+  \begin{itemize}
+    \item Heavy ball on $\bR^{-\top}\bA^\top\bA\bR^{-1}$, eigenvalues in $[\mu,L]$,
+      $L=(1-\eta)^{-2}$, $\mu=(1+\eta)^{-2}$.
+    \item Polyak's optimal parameters
+      $\alpha=\frac{4}{(\sqrt L+\sqrt\mu)^2}$, $\beta=\bigl(\frac{\sqrt L-\sqrt\mu}{\sqrt L+\sqrt\mu}\bigr)^2$
+      give $\alpha=(1-\eta^2)^2$, $\beta=\eta^2$.
+    \item Contraction $\sqrt\beta=\eta$ per step, so
+      $q\approx\frac{\log(1/\varepsilon)}{\log(1/\eta)}$; \ $d=20n$, $\varepsilon=\uu$ gives $q\approx25$.
+  \end{itemize}
+  \begin{block}{Stability}
+    Forward stable (Epperly 2024, Thm.~6, for the basic variant with $\eta\le0.29$).
+    \textbf{Not backward stable} when $\norm{\br_\star}$ is large.
+  \end{block}
+  \begin{alertblock}{Sensitivity}
+    An overconfident (too small) $\eta$ makes heavy ball \textbf{diverge}.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{3. SPIR: sketch-and-precondition with iterative refinement}
+  Krylov solver on the preconditioned problem, restarted from the \emph{true} residual,
+  twice {\small(Epperly, Meier, Nakatsukasa 2024)}.
+  \begin{block}{Algorithm}
+    \small
+    \begin{algorithmic}[1]
+      \State Setup as SAS; \ $\bx_0\gets\bR^{-1}(\bQ^\top\bc)$
+      \For{$i=0,1$} \Comment{two refinement steps}
+        \State $\br_i\gets\bb-\bA\bx_i$; \quad $\bc_i\gets\bR^{-\top}(\bA^\top\br_i)$
+        \State CG on $\bigl(\bR^{-\top}\bA^\top\bA\bR^{-1}\bigr)\,\bdel\by_i=\bc_i$ from $\mathbf{0}$
+        \State $\bx_{i+1}\gets\bx_i+\bR^{-1}\bdel\by_i$
+      \EndFor
+    \end{algorithmic}
+  \end{block}
+  \begin{itemize}
+    \item $\bx_1$ is forward stable; $\bx_2$ is \textbf{backward stable}
+          (assuming $\cond\,\uu\ll1$, $\eta\le0.9$).
+    \item One CG step: solve, matvec, matvec, solve, $\approx4mn+2n^2$ flops, plus 2 inner products.
+    \item Paper: $d=12n$ ($3n$ for sparse), $\zeta=8$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{SPIR: convergence}
+  \[
+    \mathcal B=(\bA\bR^{-1})^\top(\bA\bR^{-1}),\qquad
+    \cond(\mathcal B)\le\Bigl(\frac{1+\eta}{1-\eta}\Bigr)^2
+  \]
+  \[
+    \text{CG contraction}\;\le\;
+    \frac{\sqrt{\cond(\mathcal B)}-1}{\sqrt{\cond(\mathcal B)}+1}
+    \le\frac{(1+\eta)-(1-\eta)}{(1+\eta)+(1-\eta)}=\eta .
+  \]
+  \begin{itemize}
+    \item The \textbf{same rate} as momentum (Lacotte--Pilanci: it cannot be improved).
+    \item $d=12n$ ($\eta\approx0.29$): about 30 iterations to reach $\uu$.
+    \item CG needs \textbf{no estimate of $\eta$}: it adapts to the actual spectrum,
+          so a poor sketch slows it down rather than making it diverge.
+  \end{itemize}
+  \begin{block}{Cost}
+    $\approx2\zeta\,\nnz(\bA)+2dn^2+(4mn+2n^2)(k_1+k_2)+8mn$.
+  \end{block}
+\end{frame}
+
+\begin{frame}{4. CQRRPT: CholeskyQR with randomization and pivoting}
+  {\small Melnichenko, Balabanov, Murray, Demmel, Mahoney, Luszczek (2023).}
+  \begin{block}{Algorithm (factorization $\bM_{:,J}\approx\bQ_k\bR_k$)}
+    \small
+    \begin{algorithmic}[1]
+      \State $d\gets\lceil1.25\,n\rceil$; \ $\bM^{\mathrm{sk}}\gets\bS\bM$
+      \State QRCP of the small sketch: $\bM^{\mathrm{sk}}_{:,J}=\bQ^{\mathrm{sk}}\bR^{\mathrm{sk}}$
+        \Comment{\texttt{geqp3}}
+      \State Choose numerical rank $k$ from $\bR^{\mathrm{sk}}$
+      \State $\bM^{\mathrm{pre}}\gets\bM_k\,(\bR^{\mathrm{sk}}_{1:k,1:k})^{-1}$ \Comment{\texttt{trsm}}
+      \State $\bR^{\mathrm{pre}}\gets\operatorname{chol}\bigl((\bM^{\mathrm{pre}})^\top\bM^{\mathrm{pre}}\bigr)$
+        \Comment{\texttt{syrk} + \texttt{potrf}}
+      \State $\bQ_k\gets\bM^{\mathrm{pre}}(\bR^{\mathrm{pre}})^{-1}$; \
+             $\bR_k\gets\bR^{\mathrm{pre}}\bR^{\mathrm{sk}}_{1:k,:}$
+    \end{algorithmic}
+  \end{block}
+  \begin{itemize}
+    \item By Fact 2, $\cond(\bM^{\mathrm{pre}})\le\frac{1+\eta}{1-\eta}$, so CholeskyQR's
+          $\uu\cond^2$ loss of orthogonality becomes $O(\uu)$.
+    \item Factorization error and orthogonality are $O(\uu)$, independent of $\cond(\bM)$ (Thm.~10).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{CQRRPT for least squares (our addition)}
+  \begin{itemize}
+    \item $\bz\gets\bQ_k^\top\bb$; \ solve $\bR_{k,(1:k,1:k)}\by=\bz$; \
+          $x_{J(j)}\gets y_j$ for $j\le k$, \ $0$ otherwise.
+    \item $k<n$ gives a \textbf{basic} solution (not minimum norm).
+    \item Many right-hand sides: one factorization, then $\bQ_k^\top\bB$.
+  \end{itemize}
+  \begin{block}{Rank selection (paper, \S3.3)}
+    Stage 1: first $\ell$ with $\norm{\bR^{\mathrm{sk}}_{\ell+1:n,\ell+1:n}}_F\le\uu\max|R^{\mathrm{sk}}_{ij}|$.
+    Stage 2: largest $\ell$ with $\cond(\bR^{\mathrm{pre}}_{1:\ell,1:\ell})\le\sqrt{\epsilon_{\mathrm{tol}}/\uu}$.
+  \end{block}
+  \begin{block}{Cost}
+    Three $m\times n$ BLAS-3 operations: $\approx3mn^2$ flops, \emph{more} than Householder's
+    $2mn^2$. Its speed comes from hardware efficiency, not from fewer flops.
+  \end{block}
+\end{frame}
+
+%======================================================================
+\section{Comparison and guidance}
+%======================================================================
+
+\begin{frame}{Side-by-side summary}
+  \centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}lllll@{}}
+    \toprule
+     & SAS & Iter.\ sketch + mom. & SPIR & CQRRPT + solve \\
+    \midrule
+    Output & approx.\ $\bx$ & $\bx$ to $\sim\uu$ & $\bx$ to $\sim\uu$ & $\bQ,\bR,J$, then $\bx$ \\
+    Leading cost & $\zeta\nnz+dn^2$ & $+4mn$ per iter. & $+4mn$ per CG iter. & $\approx3mn^2$ (BLAS-3) \\
+    Rate per iter. & --- & $\eta$ & $\eta$ & direct \\
+    Needs $\eta$ & no & \textbf{yes} & no & no \\
+    Inner products & --- & none & 2 per iter. & --- \\
+    Stability & residual $1+O(\eta^2)$ & forward & backward & $O(\uu)$ factorization \\
+    Rank deficiency & breaks & breaks & regularization & \textbf{reveals rank} \\
+    Paper's $d$ & $2n$--$4n$ & $20n$ & $12n$ ($3n$ sparse) & $1.25n$ \\
+    Paper's $\zeta$ & 4 & 8 & 8 & 4 \\
+    \bottomrule
+  \end{tabular}
+  \vspace{1em}
+
+  \raggedright\small $\eta\approx\sqrt{n/d}$.
+\end{frame}
+
+\begin{frame}{When is each algorithm preferable? (derived heuristic)}
+  The choice depends on the shape $m/n$, the cost of a product with $\bA$,
+  the accuracy required in $\bx$, and the numerical rank of $\bA$.
+  \begin{exampleblock}{Rule of thumb}
+    \begin{enumerate}
+      \item If a few digits suffice, use \textbf{SAS}.
+      \item If $\bA$ is rank deficient, or there are many right-hand sides, use \textbf{CQRRPT}.
+      \item If $\bA$ is dense and $n$ is large, use \textbf{CQRRPT}.
+      \item Otherwise, if $\bA$ is sparse or cheap to apply, use an iterative method:
+            \textbf{SPIR} if backward stability or robustness to a poor $\eta$ matters,
+            \textbf{momentum} if forward accuracy suffices and inner products are expensive.
+    \end{enumerate}
+  \end{exampleblock}
+  \small CQRRPT loses to the iterative methods when $\bA$ is sparse (it forms a dense factor),
+  and when $3mn^2>4mnq$, i.e.\ $n\lesssim35$ for $q\approx25$.
+\end{frame}
+
+%======================================================================
+\section{\texorpdfstring{A polyalgorithm: \texttt{adaptive\_lstsq}}{A polyalgorithm: adaptive\_lstsq}}
+%======================================================================
+
+\begin{frame}{From rule of thumb to a dispatcher (like MATLAB's \texttt{A\textbackslash b})}
+  \centering
+  \resizebox{!}{0.6\textheight}{%
+  \begin{tikzpicture}[
+      font=\small, node distance=4mm and 12mm,
+      q/.style={diamond, aspect=2.4, draw=mitred, fill=mitred!8, inner sep=1pt,
+                align=center, text width=30mm},
+      s/.style={rectangle, rounded corners=2pt, draw=deepblue, fill=deepblue!10,
+                align=center, minimum height=8mm, text width=38mm},
+      a/.style={-{Stealth[length=2mm]}, thick, darkgray},
+      lab/.style={font=\footnotesize, fill=white, inner sep=1pt}]
+    \node[q] (n1) {N1: tall ($m\ge4n$) and large?};
+    \node[q, below=of n1] (n3) {N3: $\mathrm{tol}\ge10^{-2}$?};
+    \node[q, below=of n3] (n4) {N4: cost model (calibrated per machine)};
+    \node[q, below=of n4] (n5) {N5: probe $\bR$ rank deficient?};
+    \node[s, right=of n1] (qrcp) {QRCP (LAPACK \texttt{gelsy})};
+    \node[s, right=of n3] (sas) {SAS, $d=(1+1/\mathrm{tol})\,n$};
+    \node[s, right=of n4] (cq) {CQRRPT-LS \;or\; Householder QR};
+    \node[s, right=of n5] (cq2) {CQRRPT-LS (reveals rank)};
+    \node[s, below=6mm of cq2] (spir) {SPIR, reusing the probe sketch};
+    \draw[a] (n1) -- node[lab]{no} (qrcp);
+    \draw[a] (n1) -- node[lab]{yes} (n3);
+    \draw[a] (n3) -- node[lab]{yes} (sas);
+    \draw[a] (n3) -- node[lab]{no} (n4);
+    \draw[a] (n4) -- node[lab]{dense wins} (cq);
+    \draw[a] (n4) -- node[lab]{SPIR wins} (n5);
+    \draw[a] (n5) -- node[lab]{yes} (cq2);
+    \draw[a] (n5.south) |- node[lab, pos=0.25]{no} (spir.west);
+  \end{tikzpicture}}
+
+  \vspace{2mm}
+  \begin{block}{N6: certificate on every accurate path}
+    \small Accept $\bx$ if
+    $\dfrac{\norm{\bA^\top\br}}{\norm{\bA}_F(\norm{\bA}_F\norm{\bx}+\norm{\br})}\le100\,\uu$;
+    otherwise re-solve with QRCP. \ Every randomized path uses $\zeta=8$;
+    momentum is never chosen automatically.
+  \end{block}
+\end{frame}
+
+%======================================================================
+\section{Experiments}
+%======================================================================
+
+\begin{frame}{Does the dispatcher pick the winner?}
+  \centering
+  \includegraphics[height=0.72\textheight]{suite.png}
+
+  {\scriptsize 13 problems (Apple M4 Max, 14 threads). Accurate on all 13; within
+  $1.25\times$ of the fastest accurate solver on 11. ``Not tall'' uses rank-revealing
+  QRCP by design.}
+\end{frame}
+
+\begin{frame}{Multiple right-hand sides: CQRRPT amortizes}
+  \centering
+  \includegraphics[width=0.95\textwidth]{multirhs.png}
+
+  {\scriptsize Dense $100\mathrm{k}\times200$: CQRRPT-LS is $1.2\times$, $2.7\times$, $5.7\times$
+  faster than SPIR for $k=1,10,50$. Sparse $200\mathrm{k}\times1000$ (1\%): SPIR still wins at $k=50$.}
+\end{frame}
+
+\begin{frame}{Sparse $\bA$: SPIR with a small sketch ($d=3n$)}
+  \centering
+  \includegraphics[height=0.68\textheight]{sparse.png}
+
+  {\scriptsize $200\mathrm{k}\times1000$: SPIR($d=3n$) is $6.2\times$ (0.1\%) to $2.7\times$ (5\%)
+  faster than CQRRPT-LS, which must build a 1.6\,GB dense copy (CSR: 3--118\,MB).}
+\end{frame}
+
+\begin{frame}{Coherent matrices: why $\zeta=8$}
+  \centering
+  \includegraphics[width=\textwidth]{coherent.png}
+
+  {\scriptsize $20000\times100$, $\cond=10^6$. $\zeta\le2$: momentum diverges, CQRRPT finds
+  rank 43 or 86 (true 100), SPIR's CG is unaffected. The incoherent control is fine for every $\zeta$.}
+\end{frame}
+
+\begin{frame}{Theory vs.\ measurement}
+  \begin{itemize}
+    \item \textbf{Confirmed:} CG and momentum both contract at $\approx\eta$; SAS residual
+          inflation matches $\sqrt{1+n/(d-n-1)}$; SPIR and CQRRPT-LS are backward stable,
+          momentum is not ($\approx10^{-12}$).
+    \item \textbf{Confirmed:} CQRRPT gains with the number of right-hand sides; SPIR wins on
+          sparse $\bA$; CQRRPT is the only method that survives rank deficiency.
+    \item \textbf{Refined:} the dense crossover is near $n\approx100$, not $35$: SPIR needs
+          $q\approx30$--$70$ iterations, and each one is memory bound while BLAS-3 runs near peak.
+    \item \textbf{Refined:} on shared-memory hardware, inner products are cheap, so momentum
+          never beats SPIR. Its niche (rule 4) is distributed memory.
+    \item \textbf{New:} sparse sketches need $\zeta=8$ on coherent matrices; a cheap
+          a-posteriori certificate catches the failures.
+  \end{itemize}
+\end{frame}
+
+%======================================================================
+\section*{References}
+%======================================================================
+
+\begin{frame}[allowframebreaks]{References}
+  \scriptsize
+  \begin{enumerate}[{[}1{]}]
+    \item E.~N.~Epperly, M.~Meier, Y.~Nakatsukasa. Fast randomized least-squares solvers can be
+          just as accurate and stable as classical direct solvers. arXiv:2406.03468.
+    \item E.~N.~Epperly. Fast and forward stable randomized algorithms for linear least-squares
+          problems. \emph{SIMAX} 45(4), 2024.
+    \item M.~Melnichenko et al. CholeskyQR with randomization and pivoting for tall matrices
+          (CQRRPT). arXiv:2311.08316.
+    \item M.~Meier, Y.~Nakatsukasa, A.~Townsend, M.~Webb. Are sketch-and-precondition least
+          squares solvers numerically stable? \emph{SIMAX} 45(2), 2024.
+    \item I.~K.~Ozaslan, M.~Pilanci, O.~Arikan. Iterative Hessian sketch with momentum.
+          \emph{ICASSP}, 2019.
+    \item J.~Lacotte, M.~Pilanci. Optimal randomized first-order methods for least-squares
+          problems. \emph{ICML}, 2020.
+    \item M.~Pilanci, M.~J.~Wainwright. Iterative Hessian sketch. \emph{JMLR} 17(53), 2016.
+    \item V.~Rokhlin, M.~Tygert. A fast randomized algorithm for overdetermined linear
+          least-squares regression. \emph{PNAS} 105(36), 2008.
+    \item H.~Avron, P.~Maymounkov, S.~Toledo. Blendenpik. \emph{SISC} 32(3), 2010.
+    \item T.~Sarl\'os. Improved approximation algorithms for large matrices via random
+          projections. \emph{FOCS}, 2006.
+    \item E.~N.~Epperly, D.~Kressner, Y.~Nakatsukasa. Randomized algorithms in numerical
+          linear algebra for scientific computing. arXiv:2610.38157, 2026.
+  \end{enumerate}
+\end{frame}
+
+\end{document}

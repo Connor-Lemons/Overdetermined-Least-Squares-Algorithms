@@ -1,0 +1,13 @@
+case,expected,chose,node_ok,accurate,accuracy,seconds,path
+N1 small (800 x 30),QRCP,QRCP (gelsy),True,True,BE=4.7e-17,0.0003808329929597676,"N1: not tall/large enough (m=800, n=30) -> QRCP | N6: certificate 2.1e-17 ok"
+N1 not tall,QRCP,QRCP (gelsy),True,True,BE=4.2e-17,0.09000354201998562,"N1: not tall/large enough (m=3000, n=1000) -> QRCP | N6: certificate 2.6e-18 ok"
+N2 min_norm (rank-deficient),SVD,SVD (gelsd),True,True,vs SVD 0e+00,0.026834457996301353,N1: tall | N2: min_norm -> SVD | N6: certificate 9.4e-17 ok
+N3 low accuracy -> SAS,SAS,SAS,True,True,RS=5.0e-02,0.08934975002193823,N1: tall | N3: tol=0.1 -> SAS (gamma=11.0)
+N3 tol too tight for SAS,CQRRPT-LS,CQRRPT-LS,True,True,RS=0.0e+00,0.04149949998827651,"N1: tall | N3: tol=0.01 but its sketch (101n) is not << m | N4: predicted SPIR 58 ms, CQRRPT-LS 47 ms, QR 68 ms -> CQRRPT-LS | N6: certificate 3.8e-17 ok"
+N4 -> QR (skinny),QR,QR (dgels),True,True,BE=1.4e-16,0.05574095802148804,"N1: tall | N3: full accuracy | N4: predicted SPIR 113 ms, CQRRPT-LS 102 ms, QR 74 ms -> QR | N6: certificate 6.0e-17 ok"
+N4 -> CQRRPT-LS (dense),CQRRPT-LS,CQRRPT-LS,True,True,BE=5.0e-16,0.19177604198921472,"N1: tall | N3: full accuracy | N4: predicted SPIR 302 ms, CQRRPT-LS 279 ms, QR 420 ms -> CQRRPT-LS | N6: certificate 7.1e-17 ok"
+"N4 -> CQRRPT-LS (sparse, k=50)",CQRRPT-LS,CQRRPT-LS,True,True,BE=8.7e-16,1.5048897500382736,"N1: tall | N3: full accuracy | N4: predicted SPIR 1877 ms, CQRRPT-LS 1733 ms, QR 4063 ms -> CQRRPT-LS | N6: certificate 5.3e-17 ok"
+N4 memory guard -> SPIR,SPIR,SPIR,True,True,BE=1.8e-17,0.060489249997772276,"N1: tall | N3: full accuracy | N4: dense m x n copy does not fit in memory -> dense methods excluded | N4: predicted SPIR 106 ms -> SPIR (gamma=16) | N5: rcond(R) = 6.6e-08 ok -> SPIR (gamma=16, sketch reused) | N6: certificate 1.1e-18 ok"
+N5 ok -> SPIR (sparse),SPIR,SPIR,True,True,BE=1.7e-19,0.2148477919981815,"N1: tall | N3: full accuracy | N4: predicted SPIR 302 ms, CQRRPT-LS 1596 ms, QR 3967 ms -> SPIR (gamma=3) | N5: rcond(R) = 2.8e-08 ok -> SPIR (gamma=3, sketch reused) | N6: certificate 1.0e-20 ok"
+N5 rank-deficient sparse -> CQRRPT,CQRRPT-LS,CQRRPT-LS,True,True,BE=2.9e-16,1.8110933340503834,"N1: tall | N3: full accuracy | N4: predicted SPIR 302 ms, CQRRPT-LS 1596 ms, QR 3967 ms -> SPIR (gamma=3) | N5: rcond(R) = 3.4e-21 <= 6.7e-13 (rank deficient / kappa*u ~ 1) -> CQRRPT-LS | N6: certificate 1.5e-17 ok"
+"N6 certificate fallback (zeta=1, coherent)",QRCP (gelsy) [fallback],QRCP (gelsy) [fallback],True,True,BE=1.8e-16,0.052930291974917054,"N1: tall | N3: full accuracy | N4: predicted SPIR 11 ms, CQRRPT-LS 7 ms, QR 28 ms -> CQRRPT-LS | N6: certificate 2.8e-08 > 1e-14 -> fallback QRCP"
