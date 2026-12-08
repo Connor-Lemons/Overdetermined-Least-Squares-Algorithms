@@ -2,31 +2,31 @@
 flowchart TD
     START(["Input: A (m × n), B (m × k),<br/>accuracy tol, stability mode (backward vs. forward)"])
 
-    START --> N1{"N1 [Shape & Width]<br/>Tall & wide enough?<br/>m/n ≥ 4  AND  n ≥ 80"}
-    N1 -- "No (not tall or too skinny)" --> QR["Householder QR<br/>(baseline; O(2mn²) beats sketch overhead)"]
+    START --> N1{"N1 [Shape & Width]<br/>Tall & wide enough?<br/>m/n ≥ ????  AND  n ≥ ????"}
+    N1 -- "No (not tall or too skinny)" --> L1["Leaf 1: Hypothesis = Householder QR<br/>(2mn² beats sketch overhead)<br/>Empirical winner: ????"]
 
-    N1 -- "Yes" --> N2{"N2 [Tolerance]<br/>Rough residual OK?<br/>tol ≥ 10⁻²  AND  (1 + 1/tol)·n ≤ m/4"}
-    N2 -- "Yes" --> SAS["Sketch-and-Solve (SAS)<br/>d = ⌈(1 + 1/tol)·n⌉,  ζ = 8<br/>(1 pass; residual within 1 + tol)"]
+    N1 -- "Yes" --> N2{"N2 [Tolerance]<br/>Rough residual OK?<br/>tol ≥ ????  AND  (1 + 1/tol)·n ≤ m / ????"}
+    N2 -- "Yes" --> L2["Leaf 2: Hypothesis = SAS<br/>d = ⌈(1 + 1/tol)·n⌉,  ζ = ????<br/>Empirical winner: ????"]
 
-    N2 -- "No (need machine precision)" --> S0["Step 0 [Shared Coherence-Safe Sketch & Diagnostics]<br/>• Draw sparse sign S with ζ = 8 (protects against coherent A)<br/>• Compute Y = SA, C = SB; factor Y = QR<br/>• Fact 1: κ̂ = κ(R) ≈ κ(SA) ≈ κ(A)<br/>• Warm-start X₀ = R⁻¹QᵀC ⇒ ‖r̂‖/‖B‖ ≈ ‖r*‖/‖B‖"]
+    N2 -- "No (need machine precision)" --> S0["Step 0 [Shared Coherence-Safe Sketch & Diagnostics]<br/>• Draw sparse sign S with ζ = ???? (guards against coherent A)<br/>• Compute Y = SA, C = SB; factor Y = QR<br/>• Fact 1 check: κ̂ = κ(R) ≈ κ(SA) ≈ κ(A)<br/>• Warm-start X₀ = R⁻¹QᵀC ⇒ ‖r̂‖/‖B‖ ≈ ‖r*‖/‖B‖"]
 
-    S0 --> N3{"N3 [Rank vs. Conditioning]<br/>Numerically rank-deficient?<br/>κ̂ · u ≥ 10⁻²  (i.e. κ̂ ≳ 10¹⁴)"}
-    N3 -- "Yes (rank-deficient)" --> CQ1["CQRRPT-LS (ζ = 8)<br/>(pivoted sketch reveals rank k < n;<br/>returns basic solution)"]
+    S0 --> N3{"N3 [Rank vs. Conditioning]<br/>Numerically rank-deficient?<br/>κ̂ · u ≥ ????"}
+    N3 -- "Yes (rank-deficient)" --> L3["Leaf 3: Hypothesis = CQRRPT-LS (ζ = ????)<br/>(pivoted sketch reveals rank)<br/>Empirical winner: ????"]
 
-    N3 -- "No (full rank: κ̂·u ≪ 1)" --> N4{"N4 [Sparsity & #RHS k]<br/>Dense (density ≥ 10%)<br/>OR  density · k ≥ 1.0?"}
-    N4 -- "Yes (BLAS-3 amortizes)" --> CQ2["CQRRPT-LS (ζ = 8)<br/>(3mn² pure BLAS-3; 1/k amortization across B)"]
+    N3 -- "No (full rank: κ̂·u ≪ 1)" --> N4{"N4 [Sparsity & #RHS k]<br/>Dense (density ≥ ????)<br/>OR  density · k ≥ ???? ?"}
+    N4 -- "Yes (BLAS-3 amortizes)" --> L4["Leaf 4: Dense / Multi-RHS<br/>Flop hypothesis: SPIR / IS-Mom<br/>BLAS-3 hypothesis: CQRRPT-LS<br/>Empirical winner: ????"]
 
-    N4 -- "No (sparse & moderate k)" --> N5{"N5 [Stability + Hardness: κ̂, ‖r*‖, ‖B‖]<br/>Need backward stability<br/>OR  κ̂ · (‖r̂‖ / ‖B‖) ≥ 10²?"}
-    N5 -- "Yes (backward-stable or hard/inconsistent)" --> SPIR["SPIR (d = 3n sparse, ζ = 8)<br/>(reuses R & X₀; adaptive CG + 2× refinement<br/>⇒ backward stable even on coherent/hard A)"]
-    N5 -- "No (forward stability suffices, well-cond. or small ‖r*‖/‖B‖)" --> MOM["IS-Momentum (d = 20n, ζ = 8)<br/>(forward stable, zero inner products;<br/>note: on single-node CPU, SPIR d=3n matches/beats it)"]
+    N4 -- "No (sparse & moderate k)" --> N5{"N5 [Stability + Hardness: κ̂, ‖r*‖, ‖B‖]<br/>Need backward stability<br/>OR  κ̂ · (‖r̂‖ / ‖B‖) ≥ ???? ?"}
+    N5 -- "Yes (backward-stable or hard/inconsistent)" --> L5["Leaf 5: Hypothesis = SPIR<br/>(sparse d = ????·n, ζ = ????)<br/>Empirical winner: ????"]
+    N5 -- "No (forward stability OK; well-cond. or small ‖r*‖/‖B‖)" --> L6["Leaf 6: Easy Sparse<br/>Theory hypothesis: IS-Momentum (no dot products)<br/>vs. SPIR (smaller d, adaptive CG)<br/>Empirical winner: ????"]
 
-    QR --> N6{"N6 [Cheap Backward-Error Certificate]<br/>‖AᵀR‖ / (‖A‖(‖A‖‖X‖ + ‖R‖)) ≤ 100u?"}
-    CQ1 --> N6
-    CQ2 --> N6
-    SPIR --> N6
-    MOM --> N6
+    L1 --> N6{"N6 [Cheap Backward-Error Certificate]<br/>ρ = ‖AᵀR‖ / (‖A‖(‖A‖‖X‖ + ‖R‖)) ≤ ???? · u ?"}
+    L3 --> N6
+    L4 --> N6
+    L5 --> N6
+    L6 --> N6
 
     N6 -- "Pass" --> OUT(["Return X, info"])
-    N6 -- "Fail (adversarial coherence / bad sketch)" --> FB["Fallback: CQRRPT-LS (dense/rank) or Householder QR"] --> OUT
-    SAS --> OUT
+    N6 -- "Fail (adversarial coherence / bad sketch)" --> FB["Fallback: ????<br/>(CQRRPT-LS or Householder QR)"] --> OUT
+    L2 --> OUT
 ```
