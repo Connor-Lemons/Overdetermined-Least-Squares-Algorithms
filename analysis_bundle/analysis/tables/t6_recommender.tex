@@ -1,0 +1,45 @@
+\begin{tabular}{lllllrrr}
+\toprule
+Problem & size & target & oracle & choice & met? & time/oracle & QR/oracle \\
+\midrule
+cheb & 20{,}000$\times$50 & residual & CQRRPT+IR & SAS & yes & 0.71 & 1.29 \\
+cheb & 20{,}000$\times$50 & forward & CQRRPT+IR & QR & yes & 1.01 & 1.29 \\
+cheb & 20{,}000$\times$50 & backward & CQRRPT+IR & QR & yes & 0.93 & 1.29 \\
+cheb & 100{,}000$\times$100 & residual & SAS & SAS & yes & 0.99 & 3.78 \\
+cheb & 100{,}000$\times$100 & forward & CQRRPT+IR & CQRRPT+IR & yes & 1.07 & 2.38 \\
+cheb & 100{,}000$\times$100 & backward & CQRRPT+IR & CQRRPT+IR & yes & 1.11 & 2.38 \\
+cheb & 200{,}000$\times$200 & residual & SAS & SAS & yes & 0.94 & 6.83 \\
+cheb & 200{,}000$\times$200 & forward & CQRRPT+IR & CQRRPT+IR & yes & 0.87 & 2.57 \\
+cheb & 200{,}000$\times$200 & backward & CQRRPT+IR & CQRRPT+IR & yes & 0.98 & 2.57 \\
+kernel-lownoise & 20{,}000$\times$50 & residual & SAS & SAS & yes & 0.84 & 1.58 \\
+kernel-lownoise & 20{,}000$\times$50 & forward & CQRRPT+IR & QR & yes & 1.09 & 1.04 \\
+kernel-lownoise & 20{,}000$\times$50 & backward & CQRRPT+IR & QR & yes & 1.02 & 1.04 \\
+kernel-lownoise & 100{,}000$\times$100 & residual & CQRRPT & SAS & yes & 0.47 & 2.51 \\
+kernel-lownoise & 100{,}000$\times$100 & forward & CQRRPT & CQRRPT+IR & yes & 0.93 & 2.51 \\
+kernel-lownoise & 100{,}000$\times$100 & backward & CQRRPT & CQRRPT+IR & yes & 0.97 & 2.51 \\
+kernel-lownoise & 200{,}000$\times$200 & residual & SAS & SAS & yes & 1.09 & 9.23 \\
+kernel-lownoise & 200{,}000$\times$200 & forward & CQRRPT+IR & CQRRPT+IR & yes & 1.02 & 3.61 \\
+kernel-lownoise & 200{,}000$\times$200 & backward & CQRRPT+IR & CQRRPT+IR & yes & 0.93 & 3.61 \\
+kernel-highnoise & 20{,}000$\times$50 & residual & SAS & SAS & yes & 0.82 & 1.21 \\
+kernel-highnoise & 20{,}000$\times$50 & forward & CQRRPT+IR & QR & yes & 2.06 & 1.17 \\
+kernel-highnoise & 20{,}000$\times$50 & backward & CQRRPT+IR & QR & yes & 2.01 & 1.17 \\
+kernel-highnoise & 100{,}000$\times$100 & residual & SAS & SAS & yes & 0.86 & 3.83 \\
+kernel-highnoise & 100{,}000$\times$100 & forward & CQRRPT+IR & CQRRPT+IR & yes & 1.15 & 2.47 \\
+kernel-highnoise & 100{,}000$\times$100 & backward & CQRRPT+IR & CQRRPT+IR & yes & 0.95 & 2.47 \\
+kernel-highnoise & 200{,}000$\times$200 & residual & SAS & SAS & yes & 0.74 & 6.79 \\
+kernel-highnoise & 200{,}000$\times$200 & forward & CQRRPT & CQRRPT+IR & yes & 1.08 & 4.60 \\
+kernel-highnoise & 200{,}000$\times$200 & backward & CQRRPT & CQRRPT+IR & yes & 1.28 & 4.60 \\
+mono & 20{,}000$\times$16 & residual & QR & QR & yes & 1.09 & 1.00 \\
+mono & 20{,}000$\times$16 & forward & QR & QR & yes & 1.02 & 1.00 \\
+mono & 20{,}000$\times$16 & backward & QR & QR & yes & 0.99 & 1.00 \\
+mono & 200{,}000$\times$16 & residual & QR & QR & yes & 1.24 & 1.00 \\
+mono & 200{,}000$\times$16 & forward & QR & QR & yes & 1.22 & 1.00 \\
+mono & 200{,}000$\times$16 & backward & QR & QR & yes & 1.07 & 1.00 \\
+cheb-clustered & 20{,}000$\times$20 & residual & SAS & SAS & yes & 2.76 & 1.43 \\
+cheb-clustered & 20{,}000$\times$20 & forward & CQRRPT & QR & yes & 0.79 & 1.16 \\
+cheb-clustered & 20{,}000$\times$20 & backward & CQRRPT & QR & yes & 0.73 & 1.16 \\
+cheb-clustered & 200{,}000$\times$20 & residual & QR & SAS & yes & 2.30 & 1.00 \\
+cheb-clustered & 200{,}000$\times$20 & forward & QR & QR & yes & 1.02 & 1.00 \\
+cheb-clustered & 200{,}000$\times$20 & backward & QR & QR & yes & 1.00 & 1.00 \\
+\bottomrule
+\end{tabular}

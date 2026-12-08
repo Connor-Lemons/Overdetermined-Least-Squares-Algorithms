@@ -101,7 +101,6 @@ def sparse_sign(d: int, m: int, zeta: int = 8, rng=None, seed=None) -> sp.csc_ma
 #: None -> os.cpu_count().  Set to 1 for single-threaded timing runs, together with
 #: the BLAS thread count (e.g. threadpoolctl.threadpool_limits(1)).
 SKETCH_THREADS = None
-_SKETCH_BLOCK_BYTES = 2 ** 25          # 32 MB row blocks for column-major A (bounds the copy buffer)
 
 
 def _apply_sketch(S, A):
@@ -111,9 +110,8 @@ def _apply_sketch(S, A):
     Dense A is processed in row blocks:  S A = sum_k S[:, rows_k] A[rows_k, :].
     Why (implementation, not mathematics): scipy's CSC-times-dense kernel runs on one thread
     and needs a row-major operand (it silently copies a column-major A first).  Row blocks
-    are independent, so they run in parallel (scipy releases the GIL); for column-major A
-    each block is copied to row-major in bounded (32 MB) pieces instead of one full copy.
-    Row-major A: one block per worker, no copies.
+    are independent, so they run in parallel (scipy releases the GIL); one block per worker.
+    For column-major A each block is copied to row-major (one extra pass over A in total).
     Result is identical to S @ A up to the order of floating-point additions.
     """
     if sp.issparse(A):
@@ -123,10 +121,10 @@ def _apply_sketch(S, A):
     m, n = A.shape
     S = S.tocsc()
     workers = SKETCH_THREADS or os.cpu_count() or 1
-    if A.flags.c_contiguous:
-        B = -(-m // workers)
-    else:
-        B = max(256, min(-(-m // workers), _SKETCH_BLOCK_BYTES // (8 * max(n, 1))))
+    # One contiguous block of rows per worker.  (Smaller blocks would bound the row-major
+    # copy buffer, but every block adds a d x n partial result, a cost that grows with d
+    # and would bias sketch-size comparisons.)
+    B = -(-m // workers)
     starts = list(range(0, m, B))
     ind, dat, ptr = S.indices, S.data, S.indptr
 
@@ -188,7 +186,7 @@ def sketch_and_factor(A, b, d: int, zeta: int, rng=None, seed=None):
                       RuntimeWarning, stacklevel=2)
     x0 = _trsv_upper(R, z)
     t3 = time.perf_counter()
-    return dict(R=R, x0=x0, rho=rho, S=S,
+    return dict(R=R, x0=x0, rho=rho, S=S, d=d, zeta=zeta,
                 timings=dict(build_S=t1 - t0, apply_S=t2 - t1, factor=t3 - t2))
 
 
@@ -223,7 +221,7 @@ def sas(A, b, gamma: float = 4.0, zeta: int = 4, rng=None, seed=None):
 def iterative_sketch(A, b, gamma: float = 20.0, zeta: int = 8, variant: str = "momentum",
                      eta: float | None = None, iters: int | None = None,
                      tol: float | None = None, rng=None, seed=None, return_history=False,
-                     x_true=None):
+                     x_true=None, front=None):
     """
     Iterative sketching (Epperly 2024 form):
         x_{i+1} = x_i + alpha * (R^T R)^{-1} A^T (b - A x_i) + beta * (x_i - x_{i-1}),
@@ -239,10 +237,14 @@ def iterative_sketch(A, b, gamma: float = 20.0, zeta: int = 8, variant: str = "m
              test with tol ~ u may never fire on ill-conditioned problems.
     tol:     optional early stop when ||x_{i+1} - x_i|| <= tol * ||x_{i+1}||.
     No inner products are needed in the iteration itself.
+    front:   optional output of sketch_and_factor to reuse (its d and zeta override gamma, zeta).
     """
     m, n = A.shape
-    d = _d_from_gamma(gamma, n)
-    out = sketch_and_factor(A, b, d, zeta, rng=rng, seed=seed)
+    if front is not None:
+        out, d, zeta = dict(front, timings={}), front["d"], front["zeta"]
+    else:
+        d = _d_from_gamma(gamma, n)
+        out = sketch_and_factor(A, b, d, zeta, rng=rng, seed=seed)
     R, x = out["R"], out["x0"]
     if eta is None:
         eta = np.sqrt(n / d)
@@ -318,7 +320,8 @@ def _cg_preconditioned_normal(A, R, c, rtol, atol, maxit, hist=None):
 
 
 def spir(A, b, gamma: float = 12.0, zeta: int = 8, refinement_steps: int = 2,
-         rtol: float = EPS, maxit: int = 100, rng=None, seed=None, return_history=False):
+         rtol: float = EPS, maxit: int = 100, rng=None, seed=None, return_history=False,
+         front=None):
     """
     Sketch-and-precondition with iterative refinement (Epperly-Meier-Nakatsukasa).
 
@@ -335,10 +338,14 @@ def spir(A, b, gamma: float = 12.0, zeta: int = 8, refinement_steps: int = 2,
     is below max(rtol*||c_i||, eps*||R x_i||).  The absolute floor eps*||R x_i|| ~ eps*||A x_i||
     is the rounding level of the full problem; it stops step 2 (whose RHS is already
     rounding-sized) once nothing more can be gained.  maxit caps each inner solve.
+    front: optional output of sketch_and_factor to reuse (its d and zeta override gamma, zeta).
     """
     m, n = A.shape
-    d = _d_from_gamma(gamma, n)
-    out = sketch_and_factor(A, b, d, zeta, rng=rng, seed=seed)
+    if front is not None:
+        out, d, zeta = dict(front, timings={}), front["d"], front["zeta"]
+    else:
+        d = _d_from_gamma(gamma, n)
+        out = sketch_and_factor(A, b, d, zeta, rng=rng, seed=seed)
     R, x = out["R"], out["x0"]
     t0 = time.perf_counter()
     inner, hists = [], []

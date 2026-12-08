@@ -1,0 +1,20 @@
+{
+ "large": {
+  "m": 100000,
+  "n": 800,
+  "measured": {
+   "QR": 5.198888541000088,
+   "CQRRPT+IR": 3.5591577800000778,
+   "SPIR": 3.5202570520000336,
+   "Momentum": 4.485139081999932
+  },
+  "choice": "CQRRPT+IR",
+  "t_rec": 3.377500960999896
+ },
+ "rankdef": {
+  "choice": "CQRRPT+IR",
+  "reason": "cost model",
+  "kappa_hat": null,
+  "rank": 472
+ }
+}
