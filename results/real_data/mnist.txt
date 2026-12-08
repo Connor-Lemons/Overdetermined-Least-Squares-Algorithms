@@ -1,0 +1,41 @@
+mnist: MNIST training set: 60000 images x 784 pixels (sparse), B = one-hot labels (k = 10)
+  pixels / 255; one-hot digit (0..9); + intercept column
+  m = 60000,  n = 785,  m/n = 76.4,  k = 10 right-hand side(s)
+  storage = scipy.sparse CSR,  density (nnz / mn) = 0.1922
+  dense copy would take 0.38 GB
+  column norms: min 0.0316, max 245 (ratio 7.75e+03); all-zero columns: 67
+  ||B|| per column: 77, 82.1, 77.2, 78.3, 76.4, 73.6, 76.9, 79.2, 76.5, 77.1
+  [reference: kappa(A) = 1.22e+16, numerical rank 713/785, ||r*||/||B|| = 0.713, x_ref by truncated SVD; 1.7 s]
+
+  route taken by meta[Run1]:
+      N1: m/n = 76.4 >= 50 and n = 785 >= 50 -> yes
+      N2: tol = None (machine precision) -> no
+      S0: sparse-sign sketch d = 9420, zeta = 4; kappa_hat = inf
+      N3: kappa_hat * u = inf >= 0.0411 -> yes
+      L3: CQRRPT-LS
+      N6: rho = 5.77 u <= 64.9 u -> pass
+  route taken by meta[Run2]:
+      N1: m/n = 76.4 >= 10 and n = 785 >= 80 -> yes
+      N2: tol = None (machine precision) -> no
+      S0: sparse-sign sketch d = 9420, zeta = 4; kappa_hat = inf
+      N3: kappa_hat * u = inf >= 0.0411 -> yes
+      L3: CQRRPT-LS
+      N6: rho = 5.77 u <= 64.9 u -> pass
+  route taken by adaptive_lstsq: N1: tall -> N3: full accuracy -> N4: predicted SPIR 596 ms, CQRRPT-LS 447 ms, QR 878 ms -> CQRRPT-LS -> N6: certificate 5.0e-16 ok
+
+  solver                   time ms         BE         FE      rho/u  |x|/|x_ref|  pass
+  CQRRPT-LS(g=1.25)            278    1.9e-15      0.061       5.68            1  yes
+  QR                           nan        inf        inf        inf          inf  NO  (error:LinAlgError)
+  IS-Mom(g=4)                  nan        inf        inf        inf          inf  NO  (error:LinAlgError)
+  IS-Mom(g=20)                 nan        inf        inf        inf          inf  NO  (error:LinAlgError)
+  SPIR(g=3)                    nan        inf        inf        inf          inf  NO  (error:LinAlgError)
+  SPIR(g=6)                    nan        inf        inf        inf          inf  NO  (error:LinAlgError)
+  SPIR(g=12)                   nan        inf        inf        inf          inf  NO  (error:LinAlgError)
+  adaptive_lstsq             321.2    1.1e-15      0.061       2.84            1  yes
+  meta[Run2]                 593.4    1.6e-15      0.061        4.9            1  yes
+  meta[Run1]                 594.3    1.6e-15      0.061        4.9            1  yes
+
+  fastest passing fixed solver: CQRRPT-LS(g=1.25) (278 ms)
+  meta[Run1]       chose CQRRPT-LS      leaf L3   passes  time / best = 2.14x
+  meta[Run2]       chose CQRRPT-LS      leaf L3   passes  time / best = 2.13x
+  adaptive_lstsq   chose CQRRPT-LS      leaf -    passes  time / best = 1.16x

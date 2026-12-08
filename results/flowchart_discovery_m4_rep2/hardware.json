@@ -1,0 +1,13 @@
+{
+ "threads": "all",
+ "n_threads": 14,
+ "cpu": "Apple M4 Max",
+ "logical": 14,
+ "physical": 14,
+ "ram_gb": 36.0,
+ "numpy": "2.5.5",
+ "scipy": "1.18.1",
+ "blas": [],
+ "platform": "macOS-15.6.1-arm64-arm-64bit-Mach-O",
+ "quick": false
+}

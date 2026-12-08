@@ -1,0 +1,38 @@
+onlinenews: UCI Online News Popularity: 39644 articles x 58 features, target = log(1 + shares)
+  dropped url, timedelta; target = log(1 + shares); + intercept column
+  m = 39644,  n = 59,  m/n = 671.9,  k = 1 right-hand side(s)
+  storage = dense ndarray,  density (nnz / mn) = 0.7178  (the flowchart sees density 1 for dense storage)
+  dense copy would take 0.02 GB
+  column norms: min 3.95, max 1.56e+08 (ratio 3.95e+07); all-zero columns: 0
+  ||B|| per column: 1.5e+03
+  [reference: kappa(A) = 1.09e+16, numerical rank 57/59, ||r*||/||B|| = 0.115, x_ref by truncated SVD; 0.0 s]
+
+  route taken by meta[Run1]:
+      N1: m/n = 672 >= 50 and n = 59 >= 50 -> yes
+      N2: tol = None (machine precision) -> no
+      S0: sparse-sign sketch d = 708, zeta = 4; kappa_hat = 5.24e+21
+      N3: kappa_hat * u = 5.82e+05 >= 0.0411 -> yes
+      L3: CQRRPT-LS
+      N6: rho = 0.000464 u <= 64.9 u -> pass
+  route taken by meta[Run2]:
+      N1: m/n = 672 >= 10 and n = 59 >= 80 -> no
+      L1: QR
+      N6: rho = 6.94e-07 u <= 64.9 u -> pass
+  route taken by adaptive_lstsq: N1: tall -> N3: full accuracy -> N4: predicted SPIR 30 ms, CQRRPT-LS 27 ms, QR 31 ms -> CQRRPT-LS -> N6: certificate 3.0e-20 ok
+
+  solver                   time ms         BE         FE      rho/u  |x|/|x_ref|  pass
+  CQRRPT-LS(g=1.25)          13.52    3.3e-19       0.82   0.000423          1.3  yes
+  IS-Mom(g=20)               13.57      2e-22    1.6e+13   1.49e-06     1.62e+13  NO
+  IS-Mom(g=4)                17.22    3.9e-22    1.4e+16   3.26e-07     1.44e+16  NO
+  QR                         19.89    2.7e-22    2.1e+11   6.94e-07     2.07e+11  NO
+  SPIR(g=3)                  25.67        inf        inf        inf          inf  NO
+  SPIR(g=12)                 26.42        inf        inf        inf          inf  NO
+  SPIR(g=6)                  36.91        inf        inf        inf          inf  NO
+  meta[Run1]                 20.33    3.3e-19       0.82   0.000464          1.3  yes
+  meta[Run2]                  21.4    2.7e-22    2.1e+11   6.94e-07     2.07e+11  NO
+  adaptive_lstsq             27.38    3.2e-19        0.9   0.000411         1.34  yes
+
+  fastest passing fixed solver: CQRRPT-LS(g=1.25) (13.52 ms)
+  meta[Run1]       chose CQRRPT-LS      leaf L3   passes  time / best = 1.50x
+  meta[Run2]       chose QR             leaf L1   FAILS   time / best = 1.58x
+  adaptive_lstsq   chose CQRRPT-LS      leaf -    passes  time / best = 2.03x

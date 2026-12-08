@@ -1,0 +1,43 @@
+yearmsd: UCI YearPredictionMSD: 515345 songs x 90 audio features, target = release year
+  target = year; + intercept column
+  m = 515345,  n = 91,  m/n = 5663.1,  k = 1 right-hand side(s)
+  storage = dense ndarray,  density (nnz / mn) = 1.0000  (the flowchart sees density 1 for dense storage)
+  dense copy would take 0.38 GB
+  column norms: min 718, max 2.15e+06 (ratio 3e+03); all-zero columns: 0
+  ||B|| per column: 1.43e+06
+  [reference: kappa(A) = 6.25e+04, numerical rank 91/91, ||r*||/||B|| = 0.00478, x_ref by double-double refinement; 3.0 s]
+
+  route taken by meta[Run1]:
+      N1: m/n = 5.66e+03 >= 50 and n = 91 >= 50 -> yes
+      N2: tol = None (machine precision) -> no
+      S0: sparse-sign sketch d = 1092, zeta = 4; kappa_hat = 6.47e+04
+      N3: kappa_hat * u = 7.18e-12 >= 0.0411 -> no
+      N4: density = 1 >= 1 or density * k = 1 >= 0.5 -> yes
+      L4: CQRRPT-LS
+      N6: rho = 0.0278 u <= 64.9 u -> pass
+  route taken by meta[Run2]:
+      N1: m/n = 5.66e+03 >= 10 and n = 91 >= 80 -> yes
+      N2: tol = None (machine precision) -> no
+      S0: sparse-sign sketch d = 1092, zeta = 4; kappa_hat = 6.47e+04
+      N3: kappa_hat * u = 7.18e-12 >= 0.0411 -> no
+      N4: density = 1 >= 1 or density * k = 1 >= 1 -> yes
+      L4: CQRRPT-LS
+      N6: rho = 0.0278 u <= 64.9 u -> pass
+  route taken by adaptive_lstsq: N1: tall -> N3: full accuracy -> N4: predicted SPIR 512 ms, CQRRPT-LS 483 ms, QR 666 ms -> CQRRPT-LS -> N6: certificate 3.9e-18 ok
+
+  solver                   time ms         BE         FE      rho/u  |x|/|x_ref|  pass
+  CQRRPT-LS(g=1.25)          198.9    1.3e-17    4.8e-13     0.0307            1  yes
+  SPIR(g=12)                 201.7    2.8e-20    3.5e-16   7.38e-05            1  yes
+  SPIR(g=6)                  251.8    4.2e-20    3.5e-16   7.32e-05            1  yes
+  IS-Mom(g=20)               253.1      2e-21    1.2e-19   1.36e-05            1  yes
+  SPIR(g=3)                  321.8    2.8e-20    1.2e-16   8.96e-05            1  yes
+  QR                         388.7    4.5e-19    9.8e-15    0.00286            1  yes
+  IS-Mom(g=4)                461.1    5.9e-14    4.6e-11       26.9            1  yes
+  meta[Run1]                   286    1.5e-17    2.5e-13     0.0337            1  yes
+  meta[Run2]                 287.1    1.5e-17    2.5e-13     0.0337            1  yes
+  adaptive_lstsq             364.7    1.4e-17    2.2e-13     0.0347            1  yes
+
+  fastest passing fixed solver: CQRRPT-LS(g=1.25) (198.9 ms)
+  meta[Run1]       chose CQRRPT-LS      leaf L4   passes  time / best = 1.44x
+  meta[Run2]       chose CQRRPT-LS      leaf L4   passes  time / best = 1.44x
+  adaptive_lstsq   chose CQRRPT-LS      leaf -    passes  time / best = 1.83x

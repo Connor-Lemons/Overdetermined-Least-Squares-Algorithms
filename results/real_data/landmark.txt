@@ -1,0 +1,35 @@
+landmark: SuiteSparse Pereyra/landmark: 71952 x 2704 sparse least-squares matrix
+  b = random N(0,1), seed 20251207 (no b in the collection)
+  m = 71952,  n = 2704,  m/n = 26.6,  k = 1 right-hand side(s)
+  storage = scipy.sparse CSR,  density (nnz / mn) = 0.0059
+  dense copy would take 1.56 GB
+  column norms: min 1.03e-11, max 2.96 (ratio 2.86e+11); all-zero columns: 31
+  ||B|| per column: 267
+  [reference: kappa(A) = 1.79e+17, numerical rank 2673/2704, ||r*||/||B|| = 0.981, x_ref by truncated SVD; 14.4 s]
+
+  meta[Run1] raised an error (error:LinAlgError): no route recorded
+  route taken by meta[Run2]:
+      N1: m/n = 26.6 >= 10 and n = 2704 >= 80 -> yes
+      N2: tol = None (machine precision) -> no
+      S0: sparse-sign sketch d = 32448, zeta = 4; kappa_hat = inf
+      N3: kappa_hat * u = inf >= 0.0411 -> yes
+      L3: CQRRPT-LS
+      N6: rho = 4.75e-11 u <= 64.9 u -> pass
+  adaptive_lstsq raised an error (error:LinAlgError)
+
+  solver                   time ms         BE         FE      rho/u  |x|/|x_ref|  pass
+  CQRRPT-LS(g=1.25)           3099      1e-19    5.6e-05   4.51e-11            1  yes
+  QR                           nan        inf        inf        inf          inf  NO  (error:LinAlgError)
+  IS-Mom(g=4)                  nan        inf        inf        inf          inf  NO  (error:LinAlgError)
+  IS-Mom(g=20)                 nan        inf        inf        inf          inf  NO  (error:LinAlgError)
+  SPIR(g=3)                    nan        inf        inf        inf          inf  NO  (error:LinAlgError)
+  SPIR(g=6)                    nan        inf        inf        inf          inf  NO  (error:LinAlgError)
+  SPIR(g=12)                   nan        inf        inf        inf          inf  NO  (error:LinAlgError)
+  meta[Run2]                  7628      1e-19    5.6e-05   4.75e-11            1  yes
+  meta[Run1]                   nan        inf        inf        inf          inf  NO  (error:LinAlgError)
+  adaptive_lstsq               nan        inf        inf        inf          inf  NO  (error:LinAlgError)
+
+  fastest passing fixed solver: CQRRPT-LS(g=1.25) (3099 ms)
+  meta[Run1]       raised an error (error:LinAlgError)  FAILS
+  meta[Run2]       chose CQRRPT-LS      leaf L3   passes  time / best = 2.46x
+  adaptive_lstsq   raised an error (error:LinAlgError)  FAILS

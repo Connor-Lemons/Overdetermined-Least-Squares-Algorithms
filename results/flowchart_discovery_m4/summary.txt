@@ -1,0 +1,285 @@
+
+====================================================================================================
+DERIVED TABLES AND FITS
+====================================================================================================
+    Step 0's kappa_hat / kappa on the coherent matrix, [min, max] over sketches: zeta=1: [1.12e+03, 5.69e+03], zeta=2: [1, 1.22e+03], zeta=4: [1.13, 1.46], zeta=8: [1.14, 1.4]
+
+[Step 0 / zeta]  minimum safe zeta per solver variant (no failure at it or above, coherent + incoherent A)
+    SAS(g=4)             min safe zeta = 4    coherent-A failures by zeta: 1: 20/20, 2: 1/20, 4: 0/20, 8: 0/20
+    IS-Mom(g=4)          min safe zeta = none (fails even at the largest zeta)    coherent-A failures by zeta: 1: 20/20, 2: 20/20, 4: 15/20, 8: 6/20
+    IS-Mom(g=20)         min safe zeta = none (fails even at the largest zeta)    coherent-A failures by zeta: 1: 18/20, 2: 20/20, 4: 13/20, 8: 1/20
+    SPIR(g=3)            min safe zeta = 1    coherent-A failures by zeta: 1: 0/20, 2: 0/20, 4: 0/20, 8: 0/20
+    SPIR(g=12)           min safe zeta = 1    coherent-A failures by zeta: 1: 0/20, 2: 0/20, 4: 0/20, 8: 0/20
+    CQRRPT-LS(g=1.25)    min safe zeta = 4    coherent-A failures by zeta: 1: 20/20, 2: 20/20, 4: 0/20, 8: 0/20
+    Step0-kappa_hat(g=3) min safe zeta = 4    coherent-A failures by zeta: 1: 20/20, 2: 5/20, 4: 0/20, 8: 0/20
+    cost of zeta = 8 vs 4 on the coherent matrix: SAS(g=4) 1.72x, IS-Mom(g=4) 1.19x, IS-Mom(g=20) 1.18x, SPIR(g=3) 1.18x, SPIR(g=12) 1.20x, CQRRPT-LS(g=1.25) 1.56x
+    cost of zeta = 8 vs 4 on the incoherent matrix: SAS(g=4) 1.71x, IS-Mom(g=4) 1.18x, IS-Mom(g=20) 1.16x, SPIR(g=3) 1.26x, SPIR(g=12) 1.17x, CQRRPT-LS(g=1.25) 1.56x
+    sketch distortion on range(A), median over sketches (Gaussian theory sqrt(n/d)):
+      coherent    zeta=1: g=1.25: 1.24 (0.89)  g=3: 1.00 (0.58)  g=4: 1.00 (0.50)  g=12: 1.00 (0.29)  g=20: 1.00 (0.22)
+      coherent    zeta=2: g=1.25: 1.05 (0.89)  g=3: 0.75 (0.58)  g=4: 0.69 (0.50)  g=12: 0.46 (0.29)  g=20: 0.29 (0.22)
+      coherent    zeta=4: g=1.25: 0.91 (0.89)  g=3: 0.62 (0.58)  g=4: 0.53 (0.50)  g=12: 0.34 (0.29)  g=20: 0.31 (0.22)
+      coherent    zeta=8: g=1.25: 0.87 (0.89)  g=3: 0.58 (0.58)  g=4: 0.50 (0.50)  g=12: 0.30 (0.29)  g=20: 0.24 (0.22)
+      incoherent  zeta=1: g=1.25: 0.89 (0.89)  g=3: 0.56 (0.58)  g=4: 0.50 (0.50)  g=12: 0.29 (0.29)  g=20: 0.22 (0.22)
+      incoherent  zeta=2: g=1.25: 0.89 (0.89)  g=3: 0.57 (0.58)  g=4: 0.49 (0.50)  g=12: 0.28 (0.29)  g=20: 0.22 (0.22)
+      incoherent  zeta=4: g=1.25: 0.88 (0.89)  g=3: 0.57 (0.58)  g=4: 0.50 (0.50)  g=12: 0.29 (0.29)  g=20: 0.22 (0.22)
+      incoherent  zeta=8: g=1.25: 0.89 (0.89)  g=3: 0.57 (0.58)  g=4: 0.49 (0.50)  g=12: 0.30 (0.29)  g=20: 0.22 (0.22)
+
+[Step 0 / diagnostics]  accuracy of kappa_hat = cond(R) and r_hat/||B||  (ratio = estimate / truth)
+    d = 3n: kappa_hat/kappa in [1.10, 1.69]   (Fact 1 allows [0.27, 3.73]);   r_hat/r* in [1.13, 1.28]   (Gaussian theory 1.22)
+    d = 6n: kappa_hat/kappa in [1.03, 1.27]   (Fact 1 allows [0.42, 2.38]);   r_hat/r* in [1.07, 1.11]   (Gaussian theory 1.10)
+    d = 12n: kappa_hat/kappa in [0.99, 1.14]   (Fact 1 allows [0.55, 1.81]);   r_hat/r* in [1.04, 1.05]   (Gaussian theory 1.04)
+    (72 cells: kappa in 1e1..1e12, ||r*||/||b|| in 1e-8..0.5, dense and sparse, 5 sketches each)
+
+[N1]  fastest backward-stable solver per (m/n, n) cell   [time(QR) / time(best randomized)]
+      n \ m/n                   2                   4                  10                  50                 500
+           20           QR [0.08]           QR [0.12]           QR [0.17]           QR [0.22]           QR [0.56]
+           50           QR [0.31]           QR [0.35]           QR [0.39]           QR [0.75]         SPIR [1.40]
+           80           QR [0.42]           QR [0.36]           QR [0.84]    CQRRPT-LS [1.11]         SPIR [1.72]
+          100           QR [0.51]           QR [0.50]           QR [0.84]    CQRRPT-LS [1.76]    CQRRPT-LS [1.98]
+          200           QR [0.42]           QR [0.64]    CQRRPT-LS [1.02]    CQRRPT-LS [1.93]    CQRRPT-LS [2.28]
+          500           QR [0.43]           QR [0.68]    CQRRPT-LS [1.09]    CQRRPT-LS [2.05]                   -
+    best rule 'randomized iff m/n >= a and n >= b':  a = 50, b = 50   (3/29 cells misrouted, mean regret 1.5%)
+    brackets: the m/n crossover lies in (10, 50], the n crossover in (20, 50]
+
+[N2]  SAS (d = ceil((1 + 1/tol) n)) vs the fastest backward-stable exact solver
+    100000 x 200: exact = CQRRPT-LS(g=1.25) 82 ms;  time(SAS)/time(exact) by tol: 0.5: 0.32, 0.2: 0.38, 0.1: 0.41, 0.05: 0.55, 0.02: 0.89, 0.01: 1.57, 0.001: 16.08
+      interpolated break-even: d = m / 8.56   <=>   tol = 0.0174
+    50000 x 200: exact = CQRRPT-LS(g=1.25) 42 ms;  time(SAS)/time(exact) by tol: 0.5: 0.45, 0.2: 0.57, 0.1: 0.69, 0.05: 0.87, 0.02: 1.57, 0.01: 2.85, 0.001: 32.14
+      interpolated break-even: d = m / 9.69   <=>   tol = 0.0403
+    200000 x 100: exact = CQRRPT-LS(g=1.25) 83 ms;  time(SAS)/time(exact) by tol: 0.5: 0.44, 0.2: 0.41, 0.1: 0.41, 0.05: 0.46, 0.02: 0.48, 0.01: 0.64, 0.001: 3.73
+      interpolated break-even: d = m / 11.11   <=>   tol = 0.0056
+    main matrix alone: SAS is faster and meets RS <= tol for tol >= 0.02 (largest winning sketch: d = m / 9.8)
+    best joint rule over all shapes 'SAS iff tol >= t and (1 + 1/tol) n <= m / c':  t = 0.01, c = 9.8   (0/21 cells misrouted)
+    interpolated break-even c over shapes: 8.56, 9.69, 11.11   (max = 11.11: the conservative choice)
+
+[N3]  where do the full-rank solvers break down, and where does CQRRPT-LS's rank detection take over?
+      B = backward-stable pass; x = fails only because ||x|| > 1e3 ||x_ref||; - = BE > 1e-13 or non-finite
+    case                             kappa_hat*u            QR   IS-Momentum          SPIR     CQRRPT-LS  CQRRPT rank  |x| SPIR/CQRRPT
+    dense kappa=1e+08 rho=1e-10          1.3e-08       B 5e-16       B 8e-18       B 1e-17       B 1e-15      200/200          1.0e+00
+    dense kappa=1e+08 rho=1e-06          1.3e-08       B 5e-16       B 1e-17       B 1e-17       B 9e-16      200/200          1.0e+00
+    dense kappa=1e+08 rho=1e-03          1.3e-08       B 5e-16       B 1e-15       B 2e-17       B 7e-16      200/200          1.0e+00
+    dense kappa=1e+10 rho=1e-10          1.3e-06       B 4e-16       B 5e-18       B 9e-18       B 1e-15      200/200          1.0e+00
+    dense kappa=1e+10 rho=1e-06          1.3e-06       B 4e-16       B 2e-16       B 1e-17       B 9e-16      200/200          1.0e+00
+    dense kappa=1e+10 rho=1e-03          1.3e-06       B 4e-16       - 1e-13       B 2e-17       B 7e-16      200/200          1.0e+00
+    dense kappa=1e+12 rho=1e-10          1.3e-04       B 5e-16       B 9e-18       B 1e-17       B 9e-16      200/200          1.0e+00
+    dense kappa=1e+12 rho=1e-06          1.3e-04       B 5e-16       B 1e-14       B 2e-17       B 7e-16      200/200          1.0e+00
+    dense kappa=1e+12 rho=1e-03          1.3e-04       B 4e-16       B 3e-14       B 3e-17       B 3e-17      200/200          1.0e+00
+    dense kappa=1e+13 rho=1e-10          1.3e-03       B 5e-16       B 3e-17       B 1e-17       B 9e-16      200/200          1.0e+00
+    dense kappa=1e+13 rho=1e-06          1.3e-03       B 4e-16       B 2e-15       B 2e-17       B 3e-17      200/200          9.7e-01
+    dense kappa=1e+13 rho=1e-03          1.3e-03       x 4e-16       x 5e-15       x 2e-17       x 2e-17      200/200          1.0e+00
+    dense kappa=1e+14 rho=1e-10          1.3e-02       B 4e-16       B 2e-16       B 2e-17       B 8e-16      200/200          9.8e-01
+    dense kappa=1e+14 rho=1e-06          1.3e-02       x 4e-16       x 2e-16       x 2e-17       x 3e-17      200/200          9.8e-01
+    dense kappa=1e+14 rho=1e-03          1.3e-02       x 4e-16       x 4e-16       x 1e-17       x 3e-17      200/200          1.0e+00
+    dense kappa=1e+15 rho=1e-10          1.3e-01       B 5e-16       B 5e-17       B 2e-17       B 2e-16      191/200          8.9e+00
+    dense kappa=1e+15 rho=1e-06          1.3e-01       x 5e-16       x 5e-17       x 2e-17       x 3e-17      191/200          9.3e+00
+    dense kappa=1e+15 rho=1e-03          1.3e-01       x 5e-16       x 2e-17       x 1e-17       x 3e-17      191/200          9.1e+00
+    dense kappa=1e+16 rho=1e-10          9.2e-01       B 2e-16       B 2e-17       x 2e-17       B 7e-17      180/200          5.7e+01
+    dense kappa=1e+16 rho=1e-06          9.2e-01       x 2e-16       x 3e-17       x 6e-17       x 3e-17      180/200          5.5e+01
+    dense kappa=1e+16 rho=1e-03          9.2e-01       x 2e-16       x 3e-17       x 3e-17       x 2e-17      180/200          4.2e+01
+    dense rank 150 rho=1e-10             1.2e+00       x 1e-16       x 2e-16       x 5e-17       B 5e-16      150/200          5.7e+03
+    dense rank 150 rho=1e-06             1.2e+00       x 1e-16       x 2e-16       x 5e-17       B 5e-16      150/200          4.0e+07
+    dense rank 150 rho=1e-03             1.2e+00       x 1e-16       x 2e-16       x 6e-17       B 5e-16      150/200          4.3e+10
+    sparse 1% rank 150 rho=1e-10         3.7e+03       x 2e-19       x 1e-19       x 6e-20       B 3e-16      150/200          7.1e+12
+    sparse 1% rank 150 rho=1e-06         3.7e+03       x 2e-19       x 1e-19       x 1e-19       B 2e-16      150/200          1.4e+69
+    sparse 1% rank 150 rho=1e-03         3.7e+03       x 2e-19       x 2e-19         - inf       B 2e-16      150/200              inf
+    ||r*||/||b|| = 1e-10: first failure at kappa_hat*u = QR 1.2, IS-Momentum 1.2, SPIR 0.92, CQRRPT-LS n/a
+    ||r*||/||b|| = 1e-06: first failure at kappa_hat*u = QR 0.013, IS-Momentum 0.013, SPIR 0.013, CQRRPT-LS 0.013
+    ||r*||/||b|| = 0.001: first failure at kappa_hat*u = QR 0.0013, IS-Momentum 1.3e-06, SPIR 0.0013, CQRRPT-LS 0.0013
+    largest kappa_hat*u where SPIR and QR pass and CQRRPT-LS keeps full rank: 0.0131
+    smallest kappa_hat*u where CQRRPT-LS's pivoted sketch reports rank < n:   0.129
+    => N3 cutoff: kappa_hat*u >= 0.0411   (geometric mean of that bracket)
+    below the cutoff (15 cases): SPIR and QR both pass in 12; CQRRPT-LS passes in 12
+        fails below the cutoff: dense kappa=1e+13 rho=1e-03      kappa_hat^2*r*u = 1.5e+07;  ||x||/||x_ref||: SPIR 6e+04, QR 5e+04, CQRRPT-LS 6e+04 (fail, rank 200)
+        fails below the cutoff: dense kappa=1e+14 rho=1e-06      kappa_hat^2*r*u = 1.5e+06;  ||x||/||x_ref||: SPIR 6e+03, QR 7e+03, CQRRPT-LS 6e+03 (fail, rank 200)
+        fails below the cutoff: dense kappa=1e+14 rho=1e-03      kappa_hat^2*r*u = 1.5e+09;  ||x||/||x_ref||: SPIR 6e+06, QR 7e+06, CQRRPT-LS 6e+06 (fail, rank 200)
+    above the cutoff (12 cases): CQRRPT-LS passes in 8, SPIR in 1, QR in 2, IS-Momentum in 2; CQRRPT-LS is the only passing solver in 6
+        CQRRPT-LS fails above the cutoff: dense kappa=1e+15 rho=1e-06      rank 191/200, ||x||/||x_ref|| = 6e+04 (SPIR 5e+05, QR 4e+05)
+        CQRRPT-LS fails above the cutoff: dense kappa=1e+15 rho=1e-03      rank 191/200, ||x||/||x_ref|| = 6e+07 (SPIR 5e+08, QR 4e+08)
+        CQRRPT-LS fails above the cutoff: dense kappa=1e+16 rho=1e-06      rank 180/200, ||x||/||x_ref|| = 2e+05 (SPIR 1e+07, QR 3e+06)
+        CQRRPT-LS fails above the cutoff: dense kappa=1e+16 rho=1e-03      rank 180/200, ||x||/||x_ref|| = 2e+08 (SPIR 8e+09, QR 3e+09)
+
+[N4]  fastest backward-stable solver per (density, k) cell   [time(best direct) / time(best iterative)]
+     density \ k                     1                     5                    10                    25                    50
+          0.100%      SPIR(g=6) [3.04]     SPIR(g=12) [2.17]     SPIR(g=12) [1.85]     SPIR(g=12) [1.15]CQRRPT-LS(g=1.25) [0.78]
+          0.500%     SPIR(g=12) [1.76]     SPIR(g=12) [1.35]     SPIR(g=12) [1.22]CQRRPT-LS(g=1.25) [0.81]CQRRPT-LS(g=1.25) [0.58]
+          1.000%     SPIR(g=12) [1.72]     SPIR(g=12) [1.52]      SPIR(g=6) [1.47]     SPIR(g=12) [1.02]CQRRPT-LS(g=1.25) [0.85]
+          2.000%      SPIR(g=6) [1.74]      SPIR(g=6) [1.39]     SPIR(g=12) [1.35]CQRRPT-LS(g=1.25) [0.95]CQRRPT-LS(g=1.25) [0.87]
+          5.000%      SPIR(g=6) [1.54]     SPIR(g=12) [1.29]     SPIR(g=12) [1.13]CQRRPT-LS(g=1.25) [0.82]CQRRPT-LS(g=1.25) [0.65]
+         10.000%      SPIR(g=6) [1.42]CQRRPT-LS(g=1.25) [0.92]CQRRPT-LS(g=1.25) [0.90]CQRRPT-LS(g=1.25) [0.66]CQRRPT-LS(g=1.25) [0.42]
+         25.000%      SPIR(g=6) [1.27]CQRRPT-LS(g=1.25) [0.71]CQRRPT-LS(g=1.25) [0.63]CQRRPT-LS(g=1.25) [0.42]CQRRPT-LS(g=1.25) [0.26]
+        100.000%CQRRPT-LS(g=1.25) [0.98]CQRRPT-LS(g=1.25) [0.58]CQRRPT-LS(g=1.25) [0.48]CQRRPT-LS(g=1.25) [0.33]CQRRPT-LS(g=1.25) [0.25]
+    best rule 'direct iff density >= a or density*k >= b' on the grid:  a = 1, b = 0.5   (4/40 cells misrouted, mean regret 3.5%)
+    interpolated break-even density by k: k=1: 87.721%, k=5: 8.443%, k=10: 7.215%, k=25: 0.187%, k=50: n/a
+    interpolated break-even k by density: 0.100%: k=32.0 (density*k=0.032), 0.500%: k=15.5 (density*k=0.077), 1.000%: k=27.3 (density*k=0.273), 2.000%: k=21.8 (density*k=0.437), 5.000%: k=14.3 (density*k=0.714), 10.000%: k=3.7 (density*k=0.369), 25.000%: k=1.9 (density*k=0.486), 100.000%: none
+    SPIR sketch size (geometric-mean time relative to the fastest SPIR variant in each cell):
+      sparse cells where an iterative solver wins    gamma=3: 1.27x, gamma=6: 1.05x, gamma=12: 1.01x   -> gamma = 12   (19 cells)
+      all sparse cells                               gamma=3: 1.38x, gamma=6: 1.09x, gamma=12: 1.01x   -> gamma = 12   (35 cells)
+      dense cells                                    gamma=3: 1.76x, gamma=6: 1.19x, gamma=12: 1.00x   -> gamma = 12   (5 cells)
+
+[N5]  IS-Momentum backward error (worst over sketches) on the kappa x ||r*||/||b|| grid;  '!' = fails BE <= 1e-13, 'F!' = also fails forward stability
+    sparse, IS-Mom(gamma=20), k=1:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        2e-19       2e-19       2e-19       2e-18
+      kappa=1e+04        2e-19       2e-19       2e-19       2e-18
+      kappa=1e+08        2e-19       2e-19       2e-19       1e-18
+      kappa=1e+10        3e-19       2e-19       2e-19       1e-18
+    sparse, IS-Mom(gamma=20), k=10:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        2e-19       2e-19       2e-19       8e-18
+      kappa=1e+04        2e-19       2e-19       2e-19       6e-18
+      kappa=1e+08        3e-19       3e-19       2e-19       5e-18
+      kappa=1e+10        4e-19       3e-19       2e-19       5e-18
+    sparse, IS-Mom(gamma=20), k=50:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        3e-19       2e-19       2e-19       1e-17
+      kappa=1e+04        3e-19       3e-19       3e-19       6e-18
+      kappa=1e+08        3e-19       3e-19       3e-19       6e-18
+      kappa=1e+10        4e-19       4e-19       3e-19       5e-18
+    sparse, IS-Mom(gamma=4), k=1:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        3e-19       2e-19       2e-19       3e-18
+      kappa=1e+04        3e-19       2e-19       2e-19       2e-18
+      kappa=1e+08        2e-19       2e-19       2e-19       3e-18
+      kappa=1e+10        3e-19       2e-19       2e-19       2e-18
+    sparse, IS-Mom(gamma=4), k=10:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        2e-19       3e-19       2e-19       9e-18
+      kappa=1e+04        3e-19       3e-19       2e-19       7e-18
+      kappa=1e+08        3e-19       3e-19       3e-19       6e-18
+      kappa=1e+10        4e-19       3e-19       3e-19       6e-18
+    sparse, IS-Mom(gamma=4), k=50:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        3e-19       4e-19       3e-19       1e-17
+      kappa=1e+04        3e-19       4e-19       3e-19       6e-18
+      kappa=1e+08        3e-19       3e-19       5e-19       6e-18
+      kappa=1e+10        4e-19       4e-19       3e-19       6e-18
+    dense, IS-Mom(gamma=20), k=1:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        2e-19       2e-19       2e-19       2e-17
+      kappa=1e+04        6e-18       5e-18       8e-18       6e-17
+      kappa=1e+08        5e-18       1e-17       8e-16      2e-13!
+      kappa=1e+10        5e-18       7e-17       5e-14      6e-13!
+    dense, IS-Mom(gamma=20), k=10:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        2e-19       3e-19       3e-19       2e-17
+      kappa=1e+04        7e-18       7e-18       1e-17       1e-15
+      kappa=1e+08        7e-18       3e-17       2e-14      5e-12!
+      kappa=1e+10        7e-18       3e-15      1e-12!      1e-11!
+    dense, IS-Mom(gamma=20), k=50:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        4e-19       3e-19       4e-19       2e-17
+      kappa=1e+04        7e-18       8e-18       1e-17       1e-15
+      kappa=1e+08        8e-18       3e-17       3e-14      7e-12!
+      kappa=1e+10        9e-18       3e-15      2e-12!      2e-11!
+    dense, IS-Mom(gamma=4), k=1:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        4e-19       2e-19       1e-18       2e-17
+      kappa=1e+04        7e-18       7e-18       9e-18       1e-16
+      kappa=1e+08        7e-18       1e-17       1e-15      4e-13!
+      kappa=1e+10        7e-18       1e-16      1e-13!      1e-12!
+    dense, IS-Mom(gamma=4), k=10:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        9e-19       1e-18       1e-18       2e-17
+      kappa=1e+04        8e-18       8e-18       2e-17       3e-15
+      kappa=1e+08        1e-17       6e-17       4e-14      1e-11!
+      kappa=1e+10        9e-18       4e-15      3e-12!      3e-11!
+    dense, IS-Mom(gamma=4), k=50:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        8e-18       3e-14     3e-11F!     1e-08F!
+      kappa=1e+04        1e-17       4e-14     3e-11F!     1e-08F!
+      kappa=1e+08        1e-17       4e-14     3e-11F!     7e-09F!
+      kappa=1e+10        1e-17       3e-14      3e-11!      1e-10!
+    Which Step-0 statistic separates 'IS-Momentum backward stable' from 'not'?  (rule: not stable iff statistic >= cutoff; the cutoff rejects every observed failure)
+      IS-Mom(gamma=20) P = kappa_hat * r_hat/||B||  safe cutoff     1.53e+07   stable cells rejected needlessly: 8/96   (bracket 1.51e+07 .. 1.54e+07)
+      IS-Mom(gamma=20) kappa_hat * u                safe cutoff     1.45e-10   stable cells rejected needlessly: 40/96   (bracket 1.54e-12 .. 1.37e-08)
+      IS-Mom(gamma=20) r_hat/||B||                  safe cutoff      0.00121   stable cells rejected needlessly: 36/96   (bracket 0.0012 .. 0.00121)
+      IS-Mom(gamma=4 ) P = kappa_hat * r_hat/||B||  safe cutoff       0.0181   stable cells rejected needlessly: 52/96   (bracket 0.0168 .. 0.0196)
+      IS-Mom(gamma=4 ) kappa_hat * u                safe cutoff     1.78e-15   stable cells rejected needlessly: 78/96   (bracket 1.78e-15 .. 1.78e-15)
+      IS-Mom(gamma=4 ) r_hat/||B||                  safe cutoff      0.00121   stable cells rejected needlessly: 30/96   (bracket 0.0012 .. 0.00121)
+    IS-Momentum backward-stability failures: gamma=20: 8/96, gamma=4: 14/96;  forward-stability failures: gamma=20: 0/96, gamma=4: 9/96
+    (c) forward stability only: time(fastest forward-stable IS-Momentum) / time(fastest of SPIR, CQRRPT-LS, QR)
+        competitors counted if forward stable [strict] / if forward or backward stable [relaxed]
+      sparse k=1   IS-Momentum fastest in 0/16 [strict], 0/16 [relaxed];  best ratio 1.20, median 1.40
+      sparse k=10  IS-Momentum fastest in 0/16 [strict], 0/16 [relaxed];  best ratio 1.76, median 2.08
+      sparse k=50  IS-Momentum fastest in 0/16 [strict], 0/16 [relaxed];  best ratio 2.02, median 2.18
+      dense  k=1   IS-Momentum fastest in 0/16 [strict], 0/16 [relaxed];  best ratio 1.38, median 1.51
+      dense  k=10  IS-Momentum fastest in 0/16 [strict], 0/16 [relaxed];  best ratio 3.67, median 4.13
+      dense  k=50  IS-Momentum fastest in 0/16 [strict], 0/16 [relaxed];  best ratio 7.19, median 7.30
+    scaling law on the dense family (cells with BE > 1e-15): BE(IS-Mom, gamma=20) ~ 0.00023 * u * P  (spread x10.2)  =>  BE = 1e-13 at P ~ 3.9e+06
+
+[N6 / Exp. 7]  certificate rho/u over every run of Experiments 1-6
+    rho = max over right-hand sides (identical to the flowchart's formula for k = 1):
+      backward-stable passes (1884 runs): max rho/u = 108   (99th percentile 11.3, median 0.0295)
+        QR             182 passing runs, max rho/u = 5.51
+        SPIR           863 passing runs, max rho/u = 5.37
+        CQRRPT-LS      308 passing runs, max rho/u = 9.82
+        IS-Momentum    531 passing runs, max rho/u = 108
+      backward-error failures of QR / IS-Momentum / SPIR / CQRRPT-LS (172 runs): min rho/u = 69.3
+      SAS runs (309): min rho/u = 40.8
+      cutoff that rejects every failure: rho <= 64.9 * u   (1 of the 1884 passing runs would be re-solved needlessly; bracket 60.8 .. 69.3)
+        lowest failing:  exp 3a coherent zeta=8 IS-Mom(g=20): rho/u = 69.3, BE = 1.0e-13
+        lowest failing:  exp 6 dense kappa=1e+10 rho=1e-03 k=1 IS-Mom(g=4): rho/u = 119, BE = 1.2e-13
+        lowest failing:  exp 4 dense kappa=1e+10 rho=1e-03 IS-Mom(g=20): rho/u = 139, BE = 1.3e-13
+        lowest failing:  exp 3a coherent zeta=4 IS-Mom(g=20): rho/u = 151, BE = 8.8e-13
+        lowest failing:  exp 4 dense kappa=1e+10 rho=1e-03 IS-Mom(g=4): rho/u = 199, BE = 1.4e-13
+        highest passing: exp 1 m/n=2 n=80 IS-Mom(g=20): rho/u = 108, BE = 8.3e-14
+        highest passing: exp 1 m/n=4 n=50 IS-Mom(g=4): rho/u = 60.8, BE = 5.9e-14
+        highest passing: exp 6 dense kappa=1e+10 rho=1e-03 k=1 IS-Mom(g=20): rho/u = 49.4, BE = 4.8e-14
+        highest passing: exp 4 dense kappa=1e+12 rho=1e-03 IS-Mom(g=4): rho/u = 45.6, BE = 5.8e-14
+        highest passing: exp 6 dense kappa=1e+08 rho=1e-03 k=10 IS-Mom(g=4): rho/u = 38.8, BE = 3.6e-14
+    block rho with Frobenius norms over all k right-hand sides:
+      backward-stable passes (1884 runs): max rho/u = 108   (99th percentile 7.39, median 0.0289)
+        QR             182 passing runs, max rho/u = 2.38
+        SPIR           863 passing runs, max rho/u = 1.28
+        CQRRPT-LS      308 passing runs, max rho/u = 5.21
+        IS-Momentum    531 passing runs, max rho/u = 108
+      backward-error failures of QR / IS-Momentum / SPIR / CQRRPT-LS (172 runs): min rho/u = 69.3
+      SAS runs (309): min rho/u = 40.8
+      cutoff that rejects every failure: rho <= 64.9 * u   (1 of the 1884 passing runs would be re-solved needlessly; bracket 60.8 .. 69.3)
+    blow-ups the certificate cannot see (BE <= 1e-13 but ||x|| > 1e3 ||x_ref||): 83 runs, 83 of them below the cutoff
+        exp 4 sparse 1% rank 150 rho=1e-10       SPIR(g=12)         rho/u = 2.89e-05, ||x||/||x_ref|| = 7.8e+12, kappa_hat*u = 3.7e+03
+        exp 4 sparse 1% rank 150 rho=1e-06       SPIR(g=6)          rho/u = 9.2e-05, ||x||/||x_ref|| = 1.6e+69, kappa_hat*u = 3.7e+03
+        exp 4 sparse 1% rank 150 rho=1e-06       IS-Mom(g=20)       rho/u = 0.000101, ||x||/||x_ref|| = 1.9e+20, kappa_hat*u = 3.7e+03
+        exp 4 sparse 1% rank 150 rho=1e-10       IS-Mom(g=20)       rho/u = 0.000146, ||x||/||x_ref|| = 5.8e+16, kappa_hat*u = 3.7e+03
+        exp 4 sparse 1% rank 150 rho=1e-10       SPIR(g=3)          rho/u = 0.000148, ||x||/||x_ref|| = 5.0e+13, kappa_hat*u = 3.7e+03
+        exp 4 sparse 1% rank 150 rho=1e-10       IS-Mom(g=4)        rho/u = 0.000193, ||x||/||x_ref|| = 9.3e+18, kappa_hat*u = 3.7e+03
+      of these, 62 have kappa_hat*u >= the N3 cutoff (caught by N3 before N6); 21 are below it (ill-posed: kappa^2 * r * u large, see [N3])
+    fallback candidates: 172 randomized runs on numerically full-rank problems fail the certificate.  On those problems (same sketch seed / zeta):
+      QR         is backward stable in 93/93
+      CQRRPT-LS  is backward stable in 53/93
+
+====================================================================================================
+FILL-IN-THE-BLANKS SUMMARY   [Apple M4 Max, 14 thread(s)]
+====================================================================================================
+N1   Tall & wide enough?      m/n >= 50   AND   n >= 50
+N2   Rough residual OK?       tol >= 0.01   AND   (1 + 1/tol) n <= m / 9.8
+L2   SAS                      d = ceil((1 + 1/tol) n),   zeta = 4
+S0   Shared sketch            zeta = 4   (d = 12 n)
+N3   Rank-deficient?          kappa_hat * u >= 0.0411
+L3   CQRRPT-LS                zeta = 4 (minimum safe for CQRRPT-LS itself)
+N4   Dense / many RHS?        density >= 1   OR   density * k >= 0.5
+N5   Hard / inconsistent?     kappa_hat * r_hat/||B|| >= 1.53e+07   (rejects every IS-Momentum backward-stability failure; 8/96 stable cells rejected needlessly)
+L5   SPIR                     d = 12 n,   zeta = 1 (minimum safe for SPIR itself)
+N6   Certificate              rho <= 64.9 * u   (max over all backward-stable passes 108 u, min over failures 69.3 u)
+FB   Fallback                 QR
+
+LEAF TABLE   (winner = the solver that is the fastest passing one in the most cases routed to the leaf)
+  leaf                     cases  hypothesis                                    fastest backward-stable             fastest forward-stable              
+  L2                          15  SAS                                           (SAS is not backward stable)        under 'RS <= tol': SAS (15/15 wins, 2.0x faster than exact)
+  L1                          20  Householder QR                                QR (18/20 wins)                     QR (18/20 wins)                     
+  L3                          12  CQRRPT-LS                                     CQRRPT-LS (8/12 wins, passes 8)     CQRRPT-LS (12/12 wins)              
+  L4                          87  flops: SPIR / IS-Momentum; BLAS-3: CQRRPT-LS  CQRRPT-LS (71/87 wins, passes 84)   CQRRPT-LS (41/87 wins, passes 42)   
+  L5                           8  SPIR                                          SPIR (5/8 wins)                     SPIR (8/8 wins)                     
+  L6                          65  theory: IS-Momentum (vs SPIR)                 SPIR (53/65 wins)                   SPIR (63/65 wins)                   
+  L5+L6 (backward mode)       73  SPIR                                          SPIR (58/73 wins)                   SPIR (71/73 wins)                   
+  per leaf and family: cases passed / cases, and geometric-mean time relative to the fastest passing solver
+    L1                     backward: QR 20/20 1.01x,  IS-Momentum 19/20 6.78x,  SPIR 20/20 5.21x,  CQRRPT-LS 20/20 2.47x
+    L1                     forward : QR 20/20 1.01x,  IS-Momentum 15/20 6.29x,  SPIR 19/20 5.51x,  CQRRPT-LS 10/20 2.06x
+    L3                     backward: QR 2/12 2.36x,  IS-Momentum 2/12 1.63x,  SPIR 1/12 1.14x,  CQRRPT-LS 8/12 1.00x
+    L3                     forward : QR 12/12 2.68x,  IS-Momentum 6/12 1.61x,  SPIR 6/12 1.84x,  CQRRPT-LS 12/12 1.00x
+    L4                     backward: QR 84/87 2.54x,  IS-Momentum 75/87 2.72x,  SPIR 84/87 1.94x,  CQRRPT-LS 84/87 1.03x
+    L4                     forward : QR 87/87 2.04x,  IS-Momentum 87/87 2.22x,  SPIR 85/87 1.57x,  CQRRPT-LS 42/87 1.00x
+    L5                     backward: QR 8/8 4.34x,  IS-Momentum 8/8 1.77x,  SPIR 8/8 1.09x,  CQRRPT-LS 8/8 1.24x
+    L5                     forward : QR 8/8 3.97x,  IS-Momentum 8/8 1.62x,  SPIR 8/8 1.00x,  CQRRPT-LS 0/8
+    L6                     backward: QR 65/65 4.90x,  IS-Momentum 65/65 1.88x,  SPIR 65/65 1.03x,  CQRRPT-LS 65/65 1.43x
+    L6                     forward : QR 65/65 4.76x,  IS-Momentum 65/65 1.83x,  SPIR 65/65 1.00x,  CQRRPT-LS 8/65 1.28x
+    L5+L6 (backward mode)  backward: QR 73/73 4.84x,  IS-Momentum 73/73 1.87x,  SPIR 73/73 1.04x,  CQRRPT-LS 73/73 1.41x
+    L5+L6 (backward mode)  forward : QR 73/73 4.67x,  IS-Momentum 73/73 1.80x,  SPIR 73/73 1.00x,  CQRRPT-LS 8/73 1.28x
+  forward error of backward-stable runs relative to QR's (well-posed cases, exact reference):
+    IS-Momentum  FE / FE(QR): median 0.0, max 2766;  fails 'FE <= 10 FE(QR)' in 6% of 313 backward-stable runs
+    SPIR         FE / FE(QR): median 0.3, max 31;  fails 'FE <= 10 FE(QR)' in 2% of 522 backward-stable runs
+    CQRRPT-LS    FE / FE(QR): median 29.2, max 1243;  fails 'FE <= 10 FE(QR)' in 69% of 174 backward-stable runs
+
+FLAGS   (empirical winner vs the naive flop prediction; prunable branches)
+  * Leaf 4: the flop count predicts SPIR / IS-Momentum (O(mn log 1/u) vs 3mn^2); measured winner CQRRPT-LS -> the BLAS-3 hypothesis holds, the flop prediction is contradicted.
+  * Leaf 6: theory favours IS-Momentum (no inner products); measured forward-stable winner SPIR, backward-stable winner SPIR -> N5 / Leaf 6 can be pruned (route everything to Leaf 5).
+  * IS-Momentum is faster than every backward-stable solver in 0/96 cells of Exp. 6 (0/96 if the competitors must also pass 'FE <= 10 FE(QR)') -> it never beats SPIR / CQRRPT-LS.
+  * 83 runs pass BE <= 1e-13 with ||x|| blown up > 1e3x (83 of them also pass the N6 certificate): rho cannot see rank deficiency. N3 catches 62 of them, so N3 must run before N6.

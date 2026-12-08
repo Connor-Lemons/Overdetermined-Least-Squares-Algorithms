@@ -1,0 +1,36 @@
+meta.meta_lstsq on held-out problems; thresholds: meta.THRESHOLDS
+  N1  m/n >= 50 and n >= 50          else Leaf 1: QR
+  N2  tol >= 0.01 and (1 + 1/tol) n <= m/9.8    then Leaf 2: SAS (d = ceil((1 + 1/tol) n), zeta = 4)
+  S0  sparse-sign sketch, zeta = 4, d = 12 n
+  N3  kappa_hat * u >= 0.0411                 then Leaf 3: CQRRPT-LS (gamma = 1.25, zeta = 4)
+  N4  density >= 1 or density * k >= 0.5   then Leaf 4: CQRRPT-LS
+  N5  backward mode or kappa_hat * r_hat/||B|| >= 1.53e+07   then Leaf 5: SPIR (d = 12 n, zeta = 4);  else Leaf 6: SPIR
+  N6  rho <= 64.9 u                          else fallback: QR
+
+  problem                           leaf  meta solver    meta ms  best fixed (passing)     meta/best  overhead  meta   fixed solvers that fail
+  short dense 3000x500              L1    QR               23.99  QR 22.15                     1.08x     1.08x  pass   -
+  skinny dense 150000x30            L1    QR               28.42  QR 26.84                     1.06x     1.06x  pass   -
+  mid dense 20000x100               L4    CQRRPT-LS        20.39  CQRRPT-LS(g=1.25) 10.04      2.03x     2.03x  pass   -
+  tall dense 150000x250             L4    CQRRPT-LS        196.4  CQRRPT-LS(g=1.25) 145.3      1.35x     1.35x  pass   -
+  tall dense 150000x250, tol 0.5    L2    SAS              38.94  SAS(g=3) 41.85               0.93x     0.93x  pass   -
+  tall dense 150000x250, tol 0.1    L2    SAS              54.48  SAS(g=11) 57.94              0.94x     0.94x  pass   -
+  tall dense 150000x250, tol 1e-3   L4    CQRRPT-LS        200.1  CQRRPT-LS(g=1.25) 144.7      1.38x     1.38x  pass   -
+  dense 60000x300, k = 20           L4    CQRRPT-LS        132.2  CQRRPT-LS(g=1.25) 76.52      1.73x     1.73x  pass   -
+  dense 80000x250 kappa 1e11        L4    CQRRPT-LS        124.8  SPIR(g=12) 66.41             1.88x     1.58x  pass   -
+  dense 80000x250 rank 200          L3    CQRRPT-LS        110.3  CQRRPT-LS(g=1.25) 67.55      1.63x     1.63x  pass   IS-Momentum, QR, SPIR
+  dense 80000x250 kappa 1e15        L3    CQRRPT-LS        116.5  SPIR(g=12) 72.39             1.61x     1.48x  pass   -
+  sparse 0.5% 150000x250            L5    SPIR             79.58  SPIR(g=12) 75.49             1.05x     1.05x  pass   -
+  sparse 0.5% 150000x250, forward   L6    SPIR             72.71  SPIR(g=12) 66.94             1.09x     1.09x  pass   -
+  sparse 0.5% 150000x250, fwd hard  L5    SPIR             95.19  SPIR(g=12) 87.74             1.08x     1.08x  pass   -
+  sparse 0.3% 200000x400, k = 4     L5    SPIR             106.4  SPIR(g=6) 86.24              1.23x     1.23x  pass   -
+  sparse 2% 120000x400, k = 30      L4    CQRRPT-LS        266.6  SPIR(g=12) 152.8             1.74x     1.55x  pass   -
+  sparse 8% 100000x250              L5    SPIR             75.77  SPIR(g=12) 70.32             1.08x     1.08x  pass   -
+  sparse 1% 100000x250 rank 220     L3    CQRRPT-LS        108.1  CQRRPT-LS(g=1.25) 73.28      1.48x     1.48x  pass   IS-Momentum, QR, SPIR
+
+  strategy            passes   geometric-mean time / fastest passing fixed solver (over the problems it passes)   worst
+  meta_lstsq           18/18        1.31x                                                                          2.03x
+  always QR            16/18        3.70x                                                                         13.43x
+  always SPIR          16/18        1.36x                                                                          4.32x
+  always CQRRPT-LS     18/18        1.41x                                                                          3.42x
+  always IS-Momentum   16/18        1.75x                                                                          3.97x
+  ('overhead' = meta time / time of the same solver called directly: Step 0 + the N6 certificate.)

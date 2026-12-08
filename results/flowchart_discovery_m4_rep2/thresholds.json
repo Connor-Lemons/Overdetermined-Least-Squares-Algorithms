@@ -1,0 +1,322 @@
+{
+ "hardware": {
+  "threads": "all",
+  "n_threads": 14,
+  "cpu": "Apple M4 Max",
+  "logical": 14,
+  "physical": 14,
+  "ram_gb": 36.0,
+  "numpy": "2.5.5",
+  "scipy": "1.18.1",
+  "blas": [],
+  "platform": "macOS-15.6.1-arm64-arm-64bit-Mach-O",
+  "quick": false
+ },
+ "N1": {
+  "m_over_n": 10,
+  "n": 80,
+  "bracket_m_over_n": [
+   4,
+   10
+  ],
+  "bracket_n": [
+   50,
+   80
+  ],
+  "misrouted": 2,
+  "cells": 29
+ },
+ "N2": {
+  "tol": 0.01,
+  "ratio": 9.803921568627452,
+  "main_tol": 0.02,
+  "main_ratio": 9.803921568627452,
+  "breakeven_ratio": [
+   9.107153933348531,
+   9.612478976991381,
+   12.99965856257013
+  ],
+  "misrouted": 0,
+  "cells": 21,
+  "zeta": null
+ },
+ "N4": {
+  "density": 1.0,
+  "dk": 1.0,
+  "misrouted": 5,
+  "cells": 40,
+  "breakeven_density_k1": 0.8744766670127782,
+  "breakeven_dk": [
+   0.035137394479849385,
+   0.06536823266398005,
+   0.08319386231406811,
+   0.2762846823314449,
+   0.482096646073536,
+   0.5081936417864565,
+   0.5200788153457166,
+   0.5294857513837465,
+   0.7685037414247207,
+   0.7777412579131909
+  ],
+  "breakeven_density_by_k": {
+   "1": 0.8744766670127782,
+   "5": 0.1016387283572913,
+   "10": 0.07685037414247206,
+   "25": 0.0026147293065592017,
+   "50": null
+  }
+ },
+ "L5_gamma": 12,
+ "gamma_table": {
+  "sparse cells where an iterative solver wins": {
+   "3": 1.2749009964768698,
+   "6": 1.0436450515113176,
+   "12": 1.0116961525786246
+  },
+  "all sparse cells": {
+   "3": 1.3872401070468703,
+   "6": 1.0922586401232761,
+   "12": 1.0066668573797874
+  },
+  "dense cells": {
+   "3": 1.7416736656744518,
+   "6": 1.2014237682122042,
+   "12": 1.0
+  }
+ },
+ "N6": {
+  "cutoff": 147.8238546985624,
+  "max_pass": 108.26240626033426,
+  "needless": 0,
+  "min_fail": 201.8419206884735,
+  "bracket": [
+   108.26240626033426,
+   201.8419206884735
+  ],
+  "cutoff_block": 147.8238546985624,
+  "max_pass_block": 108.26240626033426,
+  "needless_block": 0,
+  "min_fail_block": 201.8419206884735,
+  "bracket_block": [
+   108.26240626033426,
+   201.8419206884735
+  ],
+  "n_pass": 492,
+  "n_fail": 12,
+  "hidden_blowups": 0,
+  "hidden_blowups_below_cutoff": 0,
+  "hidden_blowups_caught_by_N3": 0,
+  "fallback_table": {
+   "QR": [
+    11,
+    11
+   ],
+   "CQRRPT-LS": [
+    11,
+    11
+   ]
+  },
+  "fallback": "QR"
+ },
+ "leaves": {
+  "L1": {
+   "n_cases": 18,
+   "hypothesis": "Householder QR",
+   "bstable": {
+    "winner": "QR",
+    "wins": {
+     "QR": 17,
+     "SPIR": 1
+    },
+    "passes": {
+     "QR": 18,
+     "IS-Momentum": 17,
+     "SPIR": 18,
+     "CQRRPT-LS": 18
+    },
+    "geo_slowdown": {
+     "QR": 1.0278080923712711,
+     "IS-Momentum": 6.933130871732157,
+     "SPIR": 5.4138366937130025,
+     "CQRRPT-LS": 2.417613667374253
+    },
+    "reliable": true
+   },
+   "fstable": {
+    "winner": "QR",
+    "wins": {
+     "QR": 17,
+     "IS-Momentum": 1
+    },
+    "passes": {
+     "QR": 18,
+     "IS-Momentum": 13,
+     "SPIR": 16,
+     "CQRRPT-LS": 8
+    },
+    "geo_slowdown": {
+     "QR": 1.0178053916195438,
+     "IS-Momentum": 5.910245741321539,
+     "SPIR": 6.435531657749855,
+     "CQRRPT-LS": 2.1440983846229345
+    },
+    "reliable": true
+   }
+  },
+  "L4": {
+   "n_cases": 24,
+   "hypothesis": "flops: SPIR / IS-Momentum; BLAS-3: CQRRPT-LS",
+   "bstable": {
+    "winner": "CQRRPT-LS",
+    "wins": {
+     "QR": 1,
+     "CQRRPT-LS": 23
+    },
+    "passes": {
+     "QR": 24,
+     "IS-Momentum": 24,
+     "SPIR": 24,
+     "CQRRPT-LS": 24
+    },
+    "geo_slowdown": {
+     "QR": 2.249784310834645,
+     "IS-Momentum": 2.1941640841850276,
+     "SPIR": 1.6911860214954266,
+     "CQRRPT-LS": 1.001773588725659
+    },
+    "reliable": true
+   },
+   "fstable": {
+    "winner": "SPIR",
+    "wins": {
+     "QR": 5,
+     "SPIR": 16,
+     "IS-Momentum": 1,
+     "CQRRPT-LS": 2
+    },
+    "passes": {
+     "QR": 24,
+     "IS-Momentum": 24,
+     "SPIR": 23,
+     "CQRRPT-LS": 2
+    },
+    "geo_slowdown": {
+     "QR": 1.489160231037049,
+     "IS-Momentum": 1.5389164623247635,
+     "SPIR": 1.1344345000400355,
+     "CQRRPT-LS": 1.0
+    },
+    "reliable": false
+   }
+  },
+  "L6": {
+   "n_cases": 27,
+   "hypothesis": "theory: IS-Momentum (vs SPIR)",
+   "bstable": {
+    "winner": "SPIR",
+    "wins": {
+     "SPIR": 20,
+     "CQRRPT-LS": 7
+    },
+    "passes": {
+     "QR": 27,
+     "IS-Momentum": 27,
+     "SPIR": 27,
+     "CQRRPT-LS": 27
+    },
+    "geo_slowdown": {
+     "QR": 4.621240581753959,
+     "IS-Momentum": 1.8150257776307384,
+     "SPIR": 1.0520417830917086,
+     "CQRRPT-LS": 1.3474614423536706
+    },
+    "reliable": true
+   },
+   "fstable": {
+    "winner": "SPIR",
+    "wins": {
+     "SPIR": 27
+    },
+    "passes": {
+     "QR": 27,
+     "IS-Momentum": 27,
+     "SPIR": 27
+    },
+    "geo_slowdown": {
+     "QR": 4.392639775364432,
+     "IS-Momentum": 1.7252411518264943,
+     "SPIR": 1.0
+    },
+    "reliable": true
+   }
+  },
+  "L5+L6 (backward mode)": {
+   "n_cases": 27,
+   "hypothesis": "SPIR",
+   "bstable": {
+    "winner": "SPIR",
+    "wins": {
+     "SPIR": 20,
+     "CQRRPT-LS": 7
+    },
+    "passes": {
+     "QR": 27,
+     "IS-Momentum": 27,
+     "SPIR": 27,
+     "CQRRPT-LS": 27
+    },
+    "geo_slowdown": {
+     "QR": 4.621240581753959,
+     "IS-Momentum": 1.8150257776307384,
+     "SPIR": 1.0520417830917086,
+     "CQRRPT-LS": 1.3474614423536706
+    },
+    "reliable": true
+   },
+   "fstable": {
+    "winner": "SPIR",
+    "wins": {
+     "SPIR": 27
+    },
+    "passes": {
+     "QR": 27,
+     "IS-Momentum": 27,
+     "SPIR": 27
+    },
+    "geo_slowdown": {
+     "QR": 4.392639775364432,
+     "IS-Momentum": 1.7252411518264943,
+     "SPIR": 1.0
+    },
+    "reliable": true
+   }
+  }
+ },
+ "L2": {
+  "n_cases": 15,
+  "hypothesis": "SAS",
+  "sas_wins": 15,
+  "speedup_vs_exact": 1.8738306038048935
+ },
+ "fe_vs_qr": {
+  "IS-Momentum": {
+   "median": 0.030387894138026735,
+   "max": 2765.652761119407,
+   "frac_over_10": 0.11811023622047244
+  },
+  "SPIR": {
+   "median": 0.3341329213293237,
+   "max": 30.834240651827667,
+   "frac_over_10": 0.05314009661835749
+  },
+  "CQRRPT-LS": {
+   "median": 30.112784049296383,
+   "max": 1242.5554606884684,
+   "frac_over_10": 0.855072463768116
+  }
+ },
+ "flags": [
+  "Leaf 4: the flop count predicts SPIR / IS-Momentum (O(mn log 1/u) vs 3mn^2); measured winner CQRRPT-LS -> the BLAS-3 hypothesis holds, the flop prediction is contradicted.",
+  "Leaf 6: theory favours IS-Momentum (no inner products); measured forward-stable winner SPIR, backward-stable winner SPIR -> N5 / Leaf 6 can be pruned (route everything to Leaf 5)."
+ ]
+}

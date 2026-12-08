@@ -1,0 +1,35 @@
+well1850: SuiteSparse HB/well1850: 1850 x 712 sparse least-squares test matrix (Harwell-Boeing LSQ set)
+  b from the collection
+  m = 1850,  n = 712,  m/n = 2.6,  k = 1 right-hand side(s)
+  storage = scipy.sparse CSR,  density (nnz / mn) = 0.0066
+  dense copy would take 0.01 GB
+  column norms: min 1, max 1 (ratio 1); all-zero columns: 0
+  ||B|| per column: 6.78e+03
+  [reference: kappa(A) = 111, numerical rank 712/712, ||r*||/||B|| = 0.000188, x_ref by double-double refinement; 0.1 s]
+
+  route taken by meta[Run1]:
+      N1: m/n = 2.6 >= 50 and n = 712 >= 50 -> no
+      L1: QR
+      N6: rho = 0.00759 u <= 64.9 u -> pass
+  route taken by meta[Run2]:
+      N1: m/n = 2.6 >= 10 and n = 712 >= 80 -> no
+      L1: QR
+      N6: rho = 0.00759 u <= 64.9 u -> pass
+  route taken by adaptive_lstsq: N1: not tall/large enough (m=1850, n=712) -> QRCP -> N6: certificate 5.2e-19 ok
+
+  solver                   time ms         BE         FE      rho/u  |x|/|x_ref|  pass
+  QR                         22.02    2.2e-17    2.1e-15    0.00759            1  yes
+  CQRRPT-LS(g=1.25)          28.21    2.1e-16    1.7e-14     0.0747            1  yes
+  SPIR(g=3)                  35.94    3.6e-18    2.5e-16    0.00132            1  yes
+  IS-Mom(g=4)                44.56    1.6e-12    1.8e-10        543            1  NO
+  SPIR(g=6)                  52.88    3.5e-18    2.4e-16    0.00132            1  yes
+  SPIR(g=12)                 99.02    2.8e-18    2.5e-16    0.00108            1  yes
+  IS-Mom(g=20)               169.8    1.8e-15    1.9e-13      0.638            1  yes
+  meta[Run2]                 22.84    2.2e-17    2.1e-15    0.00759            1  yes
+  meta[Run1]                 22.94    2.2e-17    2.1e-15    0.00759            1  yes
+  adaptive_lstsq             29.27    1.5e-17    1.6e-15    0.00471            1  yes
+
+  fastest passing fixed solver: QR (22.02 ms)
+  meta[Run1]       chose QR             leaf L1   passes  time / best = 1.04x
+  meta[Run2]       chose QR             leaf L1   passes  time / best = 1.04x
+  adaptive_lstsq   chose QRCP (gelsy)   leaf -    passes  time / best = 1.33x

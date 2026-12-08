@@ -1,0 +1,38 @@
+covtype: UCI Covertype: 581012 plots x 54 features (44 binary; sparse), B = one-hot cover type (k = 7)
+  one-hot cover type (classes 1..7); + intercept column
+  m = 581012,  n = 55,  m/n = 10563.9,  k = 7 right-hand side(s)
+  storage = scipy.sparse CSR,  density (nnz / mn) = 0.2342
+  dense copy would take 0.26 GB
+  column norms: min 1.73, max 2.27e+06 (ratio 1.31e+06); all-zero columns: 0
+  ||B|| per column: 460, 532, 189, 52.4, 97.4, 132, 143
+  [reference: kappa(A) = 1.05e+16, numerical rank 53/55, ||r*||/||B|| = 0.965, x_ref by truncated SVD; 0.4 s]
+
+  route taken by meta[Run1]:
+      N1: m/n = 1.06e+04 >= 50 and n = 55 >= 50 -> yes
+      N2: tol = None (machine precision) -> no
+      S0: sparse-sign sketch d = 660, zeta = 4; kappa_hat = 5.69e+19
+      N3: kappa_hat * u = 6.32e+03 >= 0.0411 -> yes
+      L3: CQRRPT-LS
+      N6: rho = 0.00538 u <= 64.9 u -> pass
+  route taken by meta[Run2]:
+      N1: m/n = 1.06e+04 >= 10 and n = 55 >= 80 -> no
+      L1: QR
+      N6: rho = 0.000226 u <= 64.9 u -> pass
+  route taken by adaptive_lstsq: N1: tall -> N3: full accuracy -> N4: predicted SPIR 382 ms, CQRRPT-LS 309 ms, QR 411 ms -> CQRRPT-LS -> N6: certificate 1.3e-17 ok
+
+  solver                   time ms         BE         FE      rho/u  |x|/|x_ref|  pass
+  CQRRPT-LS(g=1.25)          229.6    1.8e-17          6     0.0704         6.11  yes
+  IS-Mom(g=20)               432.6    5.5e-20      2e+14   6.49e-05     1.95e+14  NO
+  QR                         491.6    2.3e-19    1.2e+13   0.000149      1.2e+13  NO
+  IS-Mom(g=4)                779.6    3.8e-19    5.7e+20   0.000332     5.66e+20  NO
+  SPIR(g=3)                   1281        inf        inf        inf          inf  NO
+  SPIR(g=6)                   1330        inf        inf        inf          inf  NO
+  SPIR(g=12)                  1774        inf        inf        inf          inf  NO
+  meta[Run1]                 384.3    5.8e-18        5.5     0.0217         5.55  yes
+  meta[Run2]                 540.5    2.3e-19    1.2e+13   0.000149      1.2e+13  NO
+  adaptive_lstsq             540.7    1.8e-17          6     0.0814         6.11  yes
+
+  fastest passing fixed solver: CQRRPT-LS(g=1.25) (229.6 ms)
+  meta[Run1]       chose CQRRPT-LS      leaf L3   passes  time / best = 1.67x
+  meta[Run2]       chose QR             leaf L1   FAILS   time / best = 2.35x
+  adaptive_lstsq   chose CQRRPT-LS      leaf -    passes  time / best = 2.35x

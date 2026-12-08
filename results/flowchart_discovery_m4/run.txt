@@ -1,0 +1,797 @@
+====================================================================================================
+flowchart_discovery.py
+  CPU      : Apple M4 Max   (14 physical cores, 14 logical processors)
+  RAM      : 36.0 GB total
+  OS       : macOS-15.6.1-arm64-arm-64bit-Mach-O
+  Python   : 3.13.7   numpy 2.5.5   scipy 1.18.1
+  THREADS  : --threads all  ->  14 BLAS thread(s) and 14 sketch/sparse thread(s)   [set via threadpoolctl]
+             (no BLAS library handle found: thread count relies on the environment variables)
+====================================================================================================
+
+EXP 3a  coherence stress test: 50000 x 100, kappa = 1e6, ||r*||/||b|| = 1e-3, zeta in (1, 2, 4, 8), 20 sketch seeds per cell
+  coherent A: max leverage 1.000 (uniform = n/m = 0.0020); reference = dd; QR: FE 6.9e-14, 61 ms
+    variant                                 zeta=1                    zeta=2                    zeta=4                    zeta=8    (fails/seeds, worst BE, median ms)
+    SAS(g=4)                       20/20  2e-05  6            1/20  9e-05  7           0/20  4e-06  12           0/20  4e-06  20
+    IS-Mom(g=4)                     20/20  inf  39            20/20  inf  39          15/20  4e-06  45           6/20  3e-06  53
+    IS-Mom(g=20)                    18/20  inf  28          20/20  5e-03  28          13/20  3e-06  33           1/20  1e-13  39
+    SPIR(g=3)                      0/20  5e-17  53           0/20  6e-17  41           0/20  6e-17  41           0/20  6e-17  49
+    SPIR(g=12)                     0/20  5e-17  25           0/20  4e-17  19           0/20  5e-17  29           0/20  6e-17  35
+    CQRRPT-LS(g=1.25)             20/20  1e-03  14          20/20  7e-07  17           0/20  3e-15  22           0/20  2e-15  34
+    Step0-kappa_hat(g=3)           20/20  nan  nan            5/20  nan  nan            0/20  nan  nan            0/20  nan  nan
+  incoherent A: max leverage 0.003 (uniform = n/m = 0.0020); reference = dd; QR: FE 6.3e-11, 50 ms
+    variant                                 zeta=1                    zeta=2                    zeta=4                    zeta=8    (fails/seeds, worst BE, median ms)
+    SAS(g=4)                        0/20  5e-06  6            0/20  4e-06  8           0/20  4e-06  12           0/20  4e-06  20
+    IS-Mom(g=4)                    2/20  4e-12  40           0/20  4e-17  40           0/20  6e-17  46           2/20  1e-10  55
+    IS-Mom(g=20)                   0/20  3e-17  29           0/20  2e-17  29           0/20  3e-17  34           0/20  2e-17  40
+    SPIR(g=3)                      0/20  2e-17  35           0/20  2e-17  36           0/20  2e-17  41           0/20  2e-17  51
+    SPIR(g=12)                     0/20  2e-17  23           0/20  2e-17  24           0/20  2e-17  28           0/20  2e-17  33
+    CQRRPT-LS(g=1.25)              0/20  8e-16  15           0/20  9e-16  17           0/20  9e-16  22           0/20  9e-16  34
+    Step0-kappa_hat(g=3)            0/20  nan  nan            0/20  nan  nan            0/20  nan  nan            0/20  nan  nan
+
+EXP 3b  Step-0 diagnostics: kappa_hat = cond(R) and r_hat/||B|| (from the SAS warm start X0) vs the truth
+  zeta = 4; 5 sketch seeds; ratio = estimate / truth, shown as [min, max] over seeds
+  matrix        kappa    r*/b           kh/k g=3          rh/r* g=3           kh/k g=6          rh/r* g=6          kh/k g=12         rh/r* g=12
+  dense         1e+01   1e-08       [1.57, 1.69]       [1.13, 1.25]       [1.22, 1.27]       [1.07, 1.11]       [1.11, 1.14]       [1.04, 1.05]
+  dense         1e+01   1e-03       [1.57, 1.69]       [1.13, 1.25]       [1.22, 1.27]       [1.07, 1.11]       [1.11, 1.14]       [1.04, 1.05]
+  dense         1e+01   5e-01       [1.57, 1.69]       [1.13, 1.25]       [1.22, 1.27]       [1.07, 1.11]       [1.11, 1.14]       [1.04, 1.05]
+  dense         1e+04   1e-08       [1.23, 1.39]       [1.13, 1.25]       [1.05, 1.12]       [1.07, 1.11]       [1.00, 1.09]       [1.04, 1.05]
+  dense         1e+04   1e-03       [1.23, 1.39]       [1.13, 1.25]       [1.05, 1.12]       [1.07, 1.11]       [1.00, 1.09]       [1.04, 1.05]
+  dense         1e+04   5e-01       [1.23, 1.39]       [1.13, 1.25]       [1.05, 1.12]       [1.07, 1.11]       [1.00, 1.09]       [1.04, 1.05]
+  dense         1e+08   1e-08       [1.14, 1.37]       [1.13, 1.25]       [1.04, 1.10]       [1.07, 1.11]       [0.99, 1.08]       [1.04, 1.05]
+  dense         1e+08   1e-03       [1.14, 1.37]       [1.13, 1.25]       [1.04, 1.10]       [1.07, 1.11]       [0.99, 1.08]       [1.04, 1.05]
+  dense         1e+08   5e-01       [1.14, 1.37]       [1.13, 1.25]       [1.04, 1.10]       [1.07, 1.11]       [0.99, 1.08]       [1.04, 1.05]
+  dense         1e+12   1e-08       [1.10, 1.37]       [1.13, 1.25]       [1.03, 1.09]       [1.07, 1.11]       [0.99, 1.08]       [1.04, 1.05]
+  dense         1e+12   1e-03       [1.10, 1.37]       [1.13, 1.25]       [1.03, 1.09]       [1.07, 1.11]       [0.99, 1.08]       [1.04, 1.05]
+  dense         1e+12   5e-01       [1.10, 1.37]       [1.13, 1.25]       [1.03, 1.09]       [1.07, 1.11]       [0.99, 1.08]       [1.04, 1.05]
+  sparse 1%     1e+01   1e-08       [1.54, 1.61]        [1.2, 1.28]       [1.22, 1.25]        [1.09, 1.1]       [1.08, 1.12]       [1.04, 1.05]
+  sparse 1%     1e+01   1e-03       [1.54, 1.61]        [1.2, 1.28]       [1.22, 1.25]        [1.09, 1.1]       [1.08, 1.12]       [1.04, 1.05]
+  sparse 1%     1e+01   5e-01       [1.54, 1.61]        [1.2, 1.28]       [1.22, 1.25]        [1.09, 1.1]       [1.08, 1.12]       [1.04, 1.05]
+  sparse 1%     1e+04   1e-08       [1.28, 1.38]        [1.2, 1.28]       [1.11, 1.17]        [1.09, 1.1]       [1.03, 1.08]       [1.04, 1.05]
+  sparse 1%     1e+04   1e-03       [1.28, 1.38]        [1.2, 1.28]       [1.11, 1.17]        [1.09, 1.1]       [1.03, 1.08]       [1.04, 1.05]
+  sparse 1%     1e+04   5e-01       [1.28, 1.38]        [1.2, 1.28]       [1.11, 1.17]        [1.09, 1.1]       [1.03, 1.08]       [1.04, 1.05]
+  sparse 1%     1e+08   1e-08       [1.27, 1.36]        [1.2, 1.28]       [1.11, 1.15]        [1.09, 1.1]       [1.04, 1.09]       [1.04, 1.05]
+  sparse 1%     1e+08   1e-03       [1.27, 1.36]        [1.2, 1.28]       [1.11, 1.15]        [1.09, 1.1]       [1.04, 1.09]       [1.04, 1.05]
+  sparse 1%     1e+08   5e-01       [1.27, 1.36]        [1.2, 1.28]       [1.11, 1.15]        [1.09, 1.1]       [1.04, 1.09]       [1.04, 1.05]
+  sparse 1%     1e+12   1e-08       [1.23, 1.31]        [1.2, 1.28]       [1.09, 1.13]        [1.09, 1.1]       [1.05, 1.09]       [1.04, 1.05]
+  sparse 1%     1e+12   1e-03       [1.23, 1.31]        [1.2, 1.28]       [1.09, 1.13]        [1.09, 1.1]       [1.05, 1.09]       [1.04, 1.05]
+  sparse 1%     1e+12   5e-01       [1.23, 1.31]        [1.2, 1.28]       [1.09, 1.13]        [1.09, 1.1]       [1.05, 1.09]       [1.04, 1.05]
+  [Exp. 3 took 81 s]
+
+EXP 1  N1 / Leaf 1: dense full-rank grid, kappa = 1e4, ||r*||/||b|| = 1e-3, zeta = 4, m <= 200000
+  m/n=2    n=20   (40x20)            QR 0.01625 | SAS 0.183(x) | IS-Momentum 0.8652 | SPIR 0.7234 | CQRRPT-LS 0.2011  => QR
+  m/n=4    n=20   (80x20)            QR 0.02617 | SAS 0.1754(x) | IS-Momentum 0.7679 | SPIR 0.7854 | CQRRPT-LS 0.2146  => QR
+  m/n=10   n=20   (200x20)           QR 0.046 | SAS 0.1958(x) | IS-Momentum 0.9301 | SPIR 0.8646 | CQRRPT-LS 0.2693  => QR
+  m/n=50   n=20   (1000x20)          QR 0.1767 | SAS 0.8648(x) | IS-Momentum 1.808 | SPIR 1.371 | CQRRPT-LS 0.7984  => QR
+  m/n=500  n=20   (10000x20)         QR 1.863 | SAS 2.898(x) | IS-Momentum 4.16 | SPIR 3.347 | CQRRPT-LS 4.263  => QR
+  m/n=2    n=50   (100x50)           QR 0.08454 | SAS 0.3619(x) | IS-Momentum 1.172 | SPIR 1.193 | CQRRPT-LS 0.277  => QR
+  m/n=4    n=50   (200x50)           QR 0.1509 | SAS 0.3757(x) | IS-Momentum 1.375 | SPIR 1.343 | CQRRPT-LS 0.4299  => QR
+  m/n=10   n=50   (500x50)           QR 0.3379 | SAS 0.9976(x) | IS-Momentum 2.299 | SPIR 1.903 | CQRRPT-LS 0.8661  => QR
+  m/n=50   n=50   (2500x50)          QR 1.43 | SAS 2.071(x) | IS-Momentum 3.619 | SPIR 3.233 | CQRRPT-LS 1.914  => QR
+  m/n=500  n=50   (25000x50)         QR 11.02 | SAS 5.963(x) | IS-Momentum 9.815 | SPIR 7.864 | CQRRPT-LS 8.49  => SPIR(g=12)
+  m/n=2    n=80   (160x80)           QR 0.2485 | SAS 1.062(x) | IS-Momentum 2.517 | SPIR 1.848 | CQRRPT-LS 0.5924  => QR
+  m/n=4    n=80   (320x80)           QR 0.4631 | SAS 1.725(x) | IS-Momentum 2.611 | SPIR 2.685 | CQRRPT-LS 1.296  => QR
+  m/n=10   n=80   (800x80)           QR 1.143 | SAS 1.845(x) | IS-Momentum 2.898 | SPIR 2.953 | CQRRPT-LS 1.357  => QR
+  m/n=50   n=80   (4000x80)          QR 4.132 | SAS 3.271(x) | IS-Momentum 5.139 | SPIR 4.441 | CQRRPT-LS 3.737  => CQRRPT-LS(g=1.25)
+  m/n=500  n=80   (40000x80)         QR 29.95 | SAS 10.86(x) | IS-Momentum 21.62 | SPIR 17.37 | CQRRPT-LS 17.62  => SPIR(g=12)
+  m/n=2    n=100  (200x100)          QR 0.4256 | SAS 1.363(x) | IS-Momentum 2.358(x) | SPIR 2.445 | CQRRPT-LS 0.8424  => QR
+  m/n=4    n=100  (400x100)          QR 0.8433 | SAS 2.452(x) | IS-Momentum 3.695 | SPIR 3.463 | CQRRPT-LS 1.686  => QR
+  m/n=10   n=100  (1000x100)         QR 1.761 | SAS 2.611(x) | IS-Momentum 3.743 | SPIR 3.447 | CQRRPT-LS 2.093  => QR
+  m/n=50   n=100  (5000x100)         QR 8.706 | SAS 4.515(x) | IS-Momentum 6.502 | SPIR 6.184 | CQRRPT-LS 4.959  => CQRRPT-LS(g=1.25)
+  m/n=500  n=100  (50000x100)        QR 49.92 | SAS 12.69(x) | IS-Momentum 35.18 | SPIR 28.44 | CQRRPT-LS 25.15  => CQRRPT-LS(g=1.25)
+  m/n=2    n=200  (400x200)          QR 1.534 | SAS 6.448(x) | IS-Momentum 19.45 | SPIR 6.838 | CQRRPT-LS 3.652  => QR
+  m/n=4    n=200  (800x200)          QR 2.843 | SAS 6.51(x) | IS-Momentum 20.08 | SPIR 7.205 | CQRRPT-LS 4.468  => QR
+  m/n=10   n=200  (2000x200)         QR 6.695 | SAS 9.401(x) | IS-Momentum 9.324 | SPIR 9.511 | CQRRPT-LS 6.594  => CQRRPT-LS(g=1.25)
+  m/n=50   n=200  (10000x200)        QR 26.84 | SAS 12.42(x) | IS-Momentum 21.04 | SPIR 19.31 | CQRRPT-LS 13.9  => CQRRPT-LS(g=1.25)
+  m/n=500  n=200  (100000x200)       QR 177.6 | SAS 26.2(x) | IS-Momentum 106.2 | SPIR 83.05 | CQRRPT-LS 78.05  => CQRRPT-LS(g=1.25)
+  m/n=2    n=500  (1000x500)         QR 8.799 | SAS 40.72(x) | IS-Momentum 130 | SPIR 32.87 | CQRRPT-LS 20.37  => QR
+  m/n=4    n=500  (2000x500)         QR 17.46 | SAS 44.48(x) | IS-Momentum 41.12 | SPIR 34.16 | CQRRPT-LS 25.52  => QR
+  m/n=10   n=500  (5000x500)         QR 36.43 | SAS 46.28(x) | IS-Momentum 56.26 | SPIR 48.18 | CQRRPT-LS 33.35  => CQRRPT-LS(g=1.25)
+  m/n=50   n=500  (25000x500)        QR 149.5 | SAS 52.79(x) | IS-Momentum 109.4 | SPIR 100.7 | CQRRPT-LS 72.94  => CQRRPT-LS(g=1.25)
+  [Exp. 1 took 27 s]
+
+EXP 2  N2 / Leaf 2: SAS with d = ceil((1 + 1/tol) n) vs the fastest exact solver; kappa = 1e4, ||r*||/||b|| = 0.1, zeta = 4
+  100000 x 200 (main): fastest backward-stable exact solver = CQRRPT-LS(g=1.25) at 81.6 ms
+        tol        d     m/d    SAS ms        RS        FE  SAS/exact  verdict
+        0.5      600  166.67      25.9   2.3e-01   4.0e+01       0.32  SAS wins
+        0.2     1200   83.33      31.2   1.1e-01   3.4e+01       0.38  SAS wins
+        0.1     2200   45.45      33.6   5.0e-02   2.1e+01       0.41  SAS wins
+       0.05     4200   23.81      44.6   2.5e-02   1.3e+01       0.55  SAS wins
+       0.02    10200    9.80      72.9   1.1e-02   9.1e+00       0.89  SAS wins
+       0.01    20200    4.95     128.5   5.5e-03   6.8e+00       1.57  exact wins
+      0.001   200200    0.50    1313.1   5.0e-04   1.8e+00      16.08  exact wins
+  50000 x 200 (aux): fastest backward-stable exact solver = CQRRPT-LS(g=1.25) at 41.8 ms
+        tol        d     m/d    SAS ms        RS        FE  SAS/exact  verdict
+        0.5      600   83.33      19.0   2.6e-01   3.9e+01       0.45  SAS wins
+        0.2     1200   41.67      23.7   1.0e-01   2.4e+01       0.57  SAS wins
+        0.1     2200   22.73      29.0   5.0e-02   1.9e+01       0.69  SAS wins
+       0.05     4200   11.90      36.5   2.5e-02   1.2e+01       0.87  SAS wins
+       0.02    10200    4.90      65.6   1.2e-02   7.9e+00       1.57  exact wins
+       0.01    20200    2.48     119.2   5.3e-03   4.9e+00       2.85  exact wins
+      0.001   200200    0.25    1343.7   5.5e-04   1.8e+00      32.14  exact wins
+  200000 x 100 (aux): fastest backward-stable exact solver = CQRRPT-LS(g=1.25) at 83.1 ms
+        tol        d     m/d    SAS ms        RS        FE  SAS/exact  verdict
+        0.5      300  666.67      36.6   2.6e-01   4.4e+01       0.44  SAS wins
+        0.2      600  333.33      33.8   1.2e-01   2.2e+01       0.41  SAS wins
+        0.1     1100  181.82      34.1   4.7e-02   1.6e+01       0.41  SAS wins
+       0.05     2100   95.24      38.0   2.9e-02   1.4e+01       0.46  SAS wins
+       0.02     5100   39.22      40.2   1.1e-02   6.8e+00       0.48  SAS wins
+       0.01    10100   19.80      53.4   5.4e-03   5.3e+00       0.64  SAS wins
+      0.001   100100    2.00     309.9   6.1e-04   2.0e+00       3.73  exact wins
+  [Exp. 2 took 31 s]
+
+EXP 4  N3 / Leaf 3: 50000 x 200, zeta = 4; kappa sweep + true rank 150; ||r*||/||b|| in (1e-10, 1e-06, 0.001) (the prompt fixes none; 1e-6 is the main one)
+  case                                 kh*u  per solver: RS / ||x||/||x_ref|| / BE / rho/u / ms   [B = backward-stable pass]
+  dense kappa=1e+08 rho=1e-10       1.3e-08  (reference: dd, numerical rank 200)
+      QR                     2.0e-09   1.0e+00   4.9e-16   1.0e+00     97.5  B
+      SAS(g=4)               1.7e-01   1.0e+00   4.7e-12   4.0e+03     20.7  -
+      IS-Mom(g=4)            9.3e-13   1.0e+00   9.7e-18   2.9e-02     69.7  B  iters=58
+      IS-Mom(g=20)           5.4e-13   1.0e+00   7.6e-18   2.1e-02     70.0  B  iters=30
+      SPIR(g=3)              1.4e-12   1.0e+00   1.3e-17   1.3e-02     44.3  B  iters=22
+      SPIR(g=6)              1.2e-12   1.0e+00   1.2e-17   9.7e-03     43.4  B  iters=14
+      SPIR(g=12)             8.0e-13   1.0e+00   1.0e-17   1.4e-02     43.7  B  iters=10
+      CQRRPT-LS(g=1.25)      9.0e-09   1.0e+00   1.0e-15   1.2e+00     43.5  B  rank=200
+  dense kappa=1e+08 rho=1e-06       1.3e-08  (reference: dd, numerical rank 200)
+      QR                     2.2e-17   1.0e+00   5.1e-16   1.1e+00     97.0  B
+      SAS(g=4)               1.7e-01   2.6e+00   2.5e-08   1.5e+07     20.1  -
+      IS-Mom(g=4)            7.4e-21   1.0e+00   1.2e-17   2.2e-02     69.4  B  iters=58
+      IS-Mom(g=20)           7.1e-21   1.0e+00   9.7e-18   1.4e-02     70.2  B  iters=30
+      SPIR(g=3)              1.7e-20   1.0e+00   1.5e-17   1.3e-02     61.6  B  iters=40
+      SPIR(g=6)              1.4e-20   1.0e+00   1.3e-17   1.4e-02     56.0  B  iters=26
+      SPIR(g=12)             2.0e-20   1.0e+00   1.5e-17   1.4e-02     49.9  B  iters=18
+      CQRRPT-LS(g=1.25)      9.0e-17   1.0e+00   9.1e-16   1.1e+00     42.8  B  rank=200
+  dense kappa=1e+08 rho=1e-03       1.3e-08  (reference: dd, numerical rank 200)
+      QR                     4.4e-19   1.0e+00   5.1e-16   1.1e+00     96.3  B
+      SAS(g=4)               1.7e-01   2.4e+03   3.1e-08   2.4e+07     18.8  -
+      IS-Mom(g=4)            3.1e-21   1.0e+00   2.7e-15   2.4e+00     65.7  B  iters=58
+      IS-Mom(g=20)           2.5e-21   1.0e+00   1.4e-15   1.7e+00     68.4  B  iters=30
+      SPIR(g=3)              1.6e-21   1.0e+00   2.0e-17   1.6e-02     97.2  B  iters=62
+      SPIR(g=6)              3.2e-21   1.0e+00   1.9e-17   1.5e-02     72.1  B  iters=41
+      SPIR(g=12)             4.2e-21   1.0e+00   2.0e-17   1.7e-02     57.7  B  iters=28
+      CQRRPT-LS(g=1.25)      7.1e-22   1.0e+00   7.3e-16   1.1e+00     44.2  B  rank=200
+  dense kappa=1e+10 rho=1e-10       1.3e-06  (reference: dd, numerical rank 200)
+      QR                     1.3e-09   1.0e+00   3.8e-16   9.3e-01     95.9  B
+      SAS(g=4)               1.7e-01   1.0e+00   4.5e-12   4.1e+03     21.4  -
+      IS-Mom(g=4)            6.4e-13   1.0e+00   8.2e-18   2.6e-02     70.2  B  iters=58
+      IS-Mom(g=20)           4.2e-13   1.0e+00   5.2e-18   1.3e-02     69.8  B  iters=30
+      SPIR(g=3)              1.2e-12   1.0e+00   1.1e-17   1.1e-02     44.7  B  iters=22
+      SPIR(g=6)              1.2e-12   1.0e+00   1.2e-17   1.8e-02     42.1  B  iters=14
+      SPIR(g=12)             8.5e-13   1.0e+00   8.8e-18   1.2e-02     45.4  B  iters=10
+      CQRRPT-LS(g=1.25)      1.1e-08   1.0e+00   1.1e-15   1.6e+00     44.1  B  rank=200
+  dense kappa=1e+10 rho=1e-06       1.3e-06  (reference: dd, numerical rank 200)
+      QR                     3.0e-15   1.0e+00   3.8e-16   9.7e-01     96.7  B
+      SAS(g=4)               1.7e-01   2.0e+02   3.7e-10   2.2e+05     19.9  -
+      IS-Mom(g=4)            2.5e-17   1.0e+00   3.2e-16   2.4e-01     68.0  B  iters=58
+      IS-Mom(g=20)           2.7e-17   1.0e+00   1.7e-16   1.2e-01     68.3  B  iters=30
+      SPIR(g=3)              3.3e-17   1.0e+00   1.6e-17   9.8e-03     73.1  B  iters=47
+      SPIR(g=6)              1.4e-17   1.0e+00   1.5e-17   1.5e-02     63.7  B  iters=31
+      SPIR(g=12)             3.7e-17   1.0e+00   1.7e-17   1.2e-02     52.3  B  iters=21
+      CQRRPT-LS(g=1.25)      1.1e-16   1.0e+00   8.9e-16   1.6e+00     44.3  B  rank=200
+  dense kappa=1e+10 rho=1e-03       1.3e-06  (reference: dd, numerical rank 200)
+      QR                     2.9e-15   1.0e+00   3.9e-16   1.0e+00     93.7  B
+      SAS(g=4)               1.7e-01   2.0e+05   3.7e-10   2.2e+05     19.2  -
+      IS-Mom(g=4)            1.2e-17   1.0e+00   1.4e-13   2.0e+02     68.1  -  iters=58
+      IS-Mom(g=20)           2.0e-17   1.0e+00   1.3e-13   1.4e+02     66.2  -  iters=30
+      SPIR(g=3)              2.2e-17   1.0e+00   1.8e-17   1.5e-02    116.0  B  iters=69
+      SPIR(g=6)              3.2e-17   1.0e+00   1.8e-17   1.4e-02     70.7  B  iters=45
+      SPIR(g=12)             1.7e-17   1.0e+00   1.8e-17   9.5e-03     68.1  B  iters=32
+      CQRRPT-LS(g=1.25)      1.7e-18   1.0e+00   7.4e-16   1.4e+00     43.9  B  rank=200
+  dense kappa=1e+12 rho=1e-10       1.3e-04  (reference: dd, numerical rank 200)
+      QR                     1.9e-09   1.0e+00   4.6e-16   1.4e+00     95.8  B
+      SAS(g=4)               1.7e-01   2.1e+00   3.0e-12   2.1e+03     19.7  -
+      IS-Mom(g=4)            7.7e-13   1.0e+00   9.3e-18   1.6e-02     67.9  B  iters=58
+      IS-Mom(g=20)           9.2e-13   1.0e+00   1.0e-17   2.8e-02     69.5  B  iters=30
+      SPIR(g=3)              1.8e-12   1.0e+00   1.3e-17   2.0e-02     47.5  B  iters=25
+      SPIR(g=6)              1.8e-12   1.0e+00   1.4e-17   1.7e-02     41.0  B  iters=15
+      SPIR(g=12)             2.9e-12   1.0e+00   1.4e-17   2.3e-02     42.2  B  iters=11
+      CQRRPT-LS(g=1.25)      1.0e-08   1.0e+00   9.2e-16   1.3e+00     42.7  B  rank=200
+  dense kappa=1e+12 rho=1e-06       1.3e-04  (reference: dd, numerical rank 200)
+      QR                     9.7e-12   1.1e+00   5.1e-16   1.7e+00     96.4  B
+      SAS(g=4)               1.7e-01   1.6e+04   4.4e-12   3.5e+03     20.2  -
+      IS-Mom(g=4)            1.6e-13   1.0e+00   1.6e-14   1.3e+01     70.9  B  iters=58
+      IS-Mom(g=20)           1.3e-13   1.0e+00   9.7e-15   7.1e+00     68.7  B  iters=30
+      SPIR(g=3)              1.7e-13   1.0e+00   2.5e-17   3.7e-02     84.7  B  iters=55
+      SPIR(g=6)              1.5e-13   1.0e+00   1.9e-17   2.2e-02     62.5  B  iters=35
+      SPIR(g=12)             8.4e-14   1.0e+00   2.3e-17   3.4e-02     59.0  B  iters=25
+      CQRRPT-LS(g=1.25)      7.8e-15   1.0e+00   6.9e-16   1.7e+00     42.5  B  rank=200
+  dense kappa=1e+12 rho=1e-03       1.3e-04  (reference: dd, numerical rank 200)
+      QR                     9.7e-12   2.1e+00   4.0e-16   1.3e+00     95.4  B
+      SAS(g=4)               1.7e-01   5.5e+04   4.4e-12   2.5e+03     21.2  -
+      IS-Mom(g=4)            2.2e-13   1.2e+00   5.8e-14   4.6e+01     69.9  B  iters=58
+      IS-Mom(g=20)           1.8e-13   1.0e+00   3.3e-14   3.3e+01     69.1  B  iters=30
+      SPIR(g=3)              1.4e-13   1.1e+00   3.3e-17   7.6e-02    114.3  B  iters=76
+      SPIR(g=6)              2.0e-13   1.0e+00   2.6e-17   5.4e-02     82.6  B  iters=50
+      SPIR(g=12)             6.5e-14   1.0e+00   3.6e-17   9.7e-02     68.4  B  iters=36
+      CQRRPT-LS(g=1.25)      7.9e-15   1.0e+00   3.0e-17   8.9e-02     47.2  B  rank=200
+  dense kappa=1e+13 rho=1e-10       1.3e-03  (reference: tsvd, numerical rank 200)
+      QR                    -3.6e-08   1.0e+00   4.8e-16   1.3e+00     95.0  B
+      SAS(g=4)               1.7e-01   1.6e+01   4.7e-13   3.8e+02     20.8  -
+      IS-Mom(g=4)           -3.6e-08   1.0e+00   2.7e-17   3.0e-02     70.1  B  iters=58
+      IS-Mom(g=20)          -2.0e-08   1.0e+00   1.6e-17   1.5e-02     68.8  B  iters=30
+      SPIR(g=3)             -1.8e-08   1.0e+00   1.5e-17   1.4e-02     50.6  B  iters=29
+      SPIR(g=6)             -3.7e-08   1.0e+00   1.4e-17   1.4e-02     43.3  B  iters=18
+      SPIR(g=12)            -1.8e-08   1.0e+00   1.6e-17   1.5e-02     43.6  B  iters=12
+      CQRRPT-LS(g=1.25)     -2.0e-08   1.0e+00   8.5e-16   1.9e+00     43.1  B  rank=200
+  dense kappa=1e+13 rho=1e-06       1.3e-03  (reference: tsvd, numerical rank 200)
+      QR                    -6.7e-10   4.9e+01   4.0e-16   1.2e+00     95.8  B
+      SAS(g=4)               1.7e-01   1.6e+05   4.8e-13   2.7e+02     22.1  -
+      IS-Mom(g=4)           -1.5e-09   5.9e+01   3.3e-15   2.7e+00     69.6  B  iters=58
+      IS-Mom(g=20)          -1.5e-09   5.9e+01   1.6e-15   1.3e+00     69.4  B  iters=30
+      SPIR(g=3)             -1.6e-09   5.7e+01   2.2e-17   6.3e-02     81.6  B  iters=58
+      SPIR(g=6)             -1.5e-09   5.7e+01   2.3e-17   5.4e-02     66.2  B  iters=38
+      SPIR(g=12)            -1.5e-09   5.4e+01   1.8e-17   4.1e-02     59.7  B  iters=27
+      CQRRPT-LS(g=1.25)     -1.5e-09   5.6e+01   2.8e-17   6.7e-02     44.0  B  rank=200
+  dense kappa=1e+13 rho=1e-03       1.3e-03  (reference: tsvd, numerical rank 200)
+      QR                    -7.2e-10   4.9e+04   3.9e-16   1.1e+00    100.7  -
+      SAS(g=4)               1.7e-01   1.6e+08   4.8e-13   3.8e+02     21.2  -
+      IS-Mom(g=4)           -1.5e-09   5.5e+04   5.0e-15   3.1e+00     71.3  -  iters=58
+      IS-Mom(g=20)          -1.5e-09   5.8e+04   2.3e-15   1.1e+00     71.2  -  iters=30
+      SPIR(g=3)             -1.6e-09   5.7e+04   2.8e-17   7.8e-02    108.2  -  iters=81
+      SPIR(g=6)             -1.5e-09   5.7e+04   2.5e-17   7.6e-02     88.6  -  iters=53
+      SPIR(g=12)            -1.5e-09   5.6e+04   1.6e-17   3.2e-02     71.7  -  iters=37
+      CQRRPT-LS(g=1.25)     -1.5e-09   5.6e+04   2.2e-17   5.9e-02     46.2  -  rank=200
+  dense kappa=1e+14 rho=1e-10       1.3e-02  (reference: tsvd, numerical rank 190)
+      QR                    -3.3e-08   1.2e+00   4.4e-16   1.3e+00     96.4  B
+      SAS(g=4)               1.7e-01   1.5e+02   5.2e-14   4.1e+01     21.1  B
+      IS-Mom(g=4)           -2.0e-07   1.2e+00   2.0e-16   1.3e-01     71.6  B  iters=58
+      IS-Mom(g=20)          -2.0e-07   1.2e+00   9.4e-17   9.6e-02     70.2  B  iters=30
+      SPIR(g=3)             -2.0e-07   1.2e+00   1.5e-17   2.0e-02     54.2  B  iters=33
+      SPIR(g=6)             -1.5e-07   1.1e+00   1.5e-17   1.9e-02     48.5  B  iters=20
+      SPIR(g=12)            -1.8e-07   1.2e+00   1.6e-17   2.7e-02     47.4  B  iters=15
+      CQRRPT-LS(g=1.25)     -1.7e-07   1.2e+00   7.5e-16   1.9e+00     43.0  B  rank=200
+  dense kappa=1e+14 rho=1e-06       1.3e-02  (reference: tsvd, numerical rank 190)
+      QR                    -2.1e-08   7.2e+03   4.3e-16   1.4e+00     93.5  -
+      SAS(g=4)               1.7e-01   1.5e+06   5.2e-14   4.1e+01     20.1  -
+      IS-Mom(g=4)           -1.7e-07   6.1e+03   3.3e-16   2.1e-01     68.8  -  iters=58
+      IS-Mom(g=20)          -1.8e-07   5.9e+03   1.7e-16   1.4e-01     65.7  -  iters=30
+      SPIR(g=3)             -1.8e-07   5.8e+03   1.9e-17   3.8e-02     88.2  -  iters=62
+      SPIR(g=6)             -1.9e-07   6.2e+03   1.6e-17   3.8e-02     74.5  -  iters=40
+      SPIR(g=12)            -1.9e-07   6.3e+03   1.3e-17   2.4e-02     61.0  -  iters=28
+      CQRRPT-LS(g=1.25)     -1.8e-07   5.9e+03   2.8e-17   9.3e-02     43.6  -  rank=200
+  dense kappa=1e+14 rho=1e-03       1.3e-02  (reference: tsvd, numerical rank 190)
+      QR                    -8.9e-09   7.2e+06   4.3e-16   1.4e+00     97.4  -
+      SAS(g=4)               1.7e-01   1.5e+09   5.2e-14   4.1e+01     20.3  -
+      IS-Mom(g=4)           -1.8e-07   5.9e+06   4.2e-16   2.5e-01     69.8  -  iters=58
+      IS-Mom(g=20)          -1.8e-07   6.0e+06   1.7e-16   1.1e-01     67.4  -  iters=30
+      SPIR(g=3)             -1.8e-07   6.0e+06   1.4e-17   1.9e-02    131.2  -  iters=85
+      SPIR(g=6)             -1.8e-07   6.0e+06   1.4e-17   3.4e-02     90.7  -  iters=56
+      SPIR(g=12)            -1.9e-07   6.5e+06   1.5e-17   3.8e-02     73.0  -  iters=39
+      CQRRPT-LS(g=1.25)     -1.9e-07   5.9e+06   2.9e-17   8.8e-02     42.9  -  rank=200
+  dense kappa=1e+15 rho=1e-10       1.3e-01  (reference: tsvd, numerical rank 178)
+      QR                     8.9e-06   3.9e+01   5.4e-16   1.9e+00     97.2  B
+      SAS(g=4)               1.7e-01   1.5e+03   5.3e-15   3.1e+00     20.2  -
+      IS-Mom(g=4)           -9.8e-06   5.2e+01   5.2e-17   3.7e-02     68.8  B  iters=58
+      IS-Mom(g=20)          -9.2e-06   5.4e+01   1.9e-17   2.9e-02     66.6  B  iters=30
+      SPIR(g=3)             -8.3e-06   5.1e+01   1.8e-17   4.0e-02     57.9  B  iters=36
+      SPIR(g=6)             -8.7e-06   5.2e+01   1.6e-17   4.4e-02     50.3  B  iters=23
+      SPIR(g=12)            -8.8e-06   5.3e+01   1.0e-17   2.0e-02     46.8  B  iters=16
+      CQRRPT-LS(g=1.25)     -2.9e-07   5.7e+00   2.0e-16   2.5e-01     40.9  B  rank=191
+  dense kappa=1e+15 rho=1e-06       1.3e-01  (reference: tsvd, numerical rank 178)
+      QR                     8.1e-06   3.9e+05   5.4e-16   1.9e+00     95.4  -
+      SAS(g=4)               1.7e-01   1.5e+07   5.3e-15   4.7e+00     20.5  -
+      IS-Mom(g=4)           -8.5e-06   5.1e+05   5.1e-17   6.4e-02     71.0  -  iters=58
+      IS-Mom(g=20)          -8.5e-06   5.3e+05   2.4e-17   3.9e-02     67.3  -  iters=30
+      SPIR(g=3)             -9.3e-06   5.4e+05   2.3e-17   7.7e-02     90.1  -  iters=66
+      SPIR(g=6)             -8.2e-06   5.6e+05   1.4e-17   3.1e-02     72.2  -  iters=43
+      SPIR(g=12)            -8.4e-06   5.8e+05   1.1e-17   2.6e-02     63.1  -  iters=30
+      CQRRPT-LS(g=1.25)     -3.3e-07   5.8e+04   3.2e-17   1.2e-01     43.1  -  rank=191
+  dense kappa=1e+15 rho=1e-03       1.3e-01  (reference: tsvd, numerical rank 178)
+      QR                     7.9e-06   3.9e+08   5.4e-16   1.9e+00     95.7  -
+      SAS(g=4)               1.7e-01   1.5e+10   5.3e-15   4.7e+00     20.4  -
+      IS-Mom(g=4)           -8.2e-06   5.3e+08   3.6e-17   3.8e-02     70.7  -  iters=58
+      IS-Mom(g=20)          -8.9e-06   5.2e+08   2.3e-17   4.4e-02     71.2  -  iters=30
+      SPIR(g=3)             -8.2e-06   5.4e+08   2.4e-17   7.0e-02    128.1  -  iters=91
+      SPIR(g=6)             -8.5e-06   5.3e+08   1.0e-17   2.2e-02     96.7  -  iters=59
+      SPIR(g=12)            -9.3e-06   5.3e+08   1.4e-17   3.8e-02     75.6  -  iters=41
+      CQRRPT-LS(g=1.25)     -3.3e-07   5.8e+07   3.0e-17   8.9e-02     40.1  -  rank=191
+  dense kappa=1e+16 rho=1e-10       9.2e-01  (reference: tsvd, numerical rank 167)
+      QR                     5.5e-06   3.3e+02   2.3e-16   6.2e-01     96.9  B
+      SAS(g=4)               1.7e-01   1.2e+04   6.6e-16   4.2e-01     20.6  -
+      IS-Mom(g=4)           -8.0e-05   9.9e+02   2.6e-17   6.2e-02     71.5  B  iters=58
+      IS-Mom(g=20)          -7.9e-05   9.8e+02   2.2e-17   5.3e-02     67.5  B  iters=30
+      SPIR(g=3)             -5.3e-05   1.2e+03   4.6e-17   1.3e-01     69.5  -  iters=45
+      SPIR(g=6)             -3.9e-05   1.2e+03   9.3e-17   3.3e-01     68.7  -  iters=33
+      SPIR(g=12)            -5.7e-05   1.1e+03   2.3e-17   8.8e-02     70.3  -  iters=38
+      CQRRPT-LS(g=1.25)     -1.7e-06   1.9e+01   6.9e-17   1.6e-01     41.5  B  rank=180
+  dense kappa=1e+16 rho=1e-06       9.2e-01  (reference: tsvd, numerical rank 167)
+      QR                     2.4e-06   3.3e+06   2.4e-16   6.8e-01     94.4  -
+      SAS(g=4)               1.7e-01   1.2e+08   9.5e-16   9.5e-01     20.4  -
+      IS-Mom(g=4)           -7.4e-05   1.0e+07   2.7e-17   4.4e-02     66.4  -  iters=58
+      IS-Mom(g=20)          -7.6e-05   8.9e+06   2.7e-17   5.5e-02     67.9  -  iters=30
+      SPIR(g=3)             -5.4e-05   1.0e+07   6.4e-17   1.7e-01    147.9  -  iters=83
+      SPIR(g=6)             -6.3e-05   1.2e+07   2.9e-17   9.8e-02     96.8  -  iters=62
+      SPIR(g=12)            -7.8e-05   1.4e+07   2.4e-17   8.7e-02    146.1  -  iters=86
+      CQRRPT-LS(g=1.25)     -1.8e-06   1.9e+05   2.7e-17   9.3e-02     42.0  -  rank=180
+  dense kappa=1e+16 rho=1e-03       9.2e-01  (reference: tsvd, numerical rank 167)
+      QR                    -4.5e-07   3.3e+09   2.2e-16   5.9e-01     94.5  -
+      SAS(g=4)               1.7e-01   1.2e+11   6.6e-16   4.1e-01     19.8  -
+      IS-Mom(g=4)           -7.8e-05   9.7e+09   3.4e-17   6.4e-02     70.2  -  iters=58
+      IS-Mom(g=20)          -8.0e-05   9.8e+09   3.2e-17   1.0e-01     68.2  -  iters=30
+      SPIR(g=3)              6.2e-06   1.3e+10   6.8e-17   2.5e-01    196.6  -  iters=118
+      SPIR(g=6)             -6.5e-05   1.3e+10   3.8e-17   1.5e-01    143.6  -  iters=83
+      SPIR(g=12)            -7.0e-05   8.0e+09   3.4e-17   5.8e-02    199.4  -  iters=125
+      CQRRPT-LS(g=1.25)     -1.6e-06   1.9e+08   2.3e-17   7.5e-02     45.3  -  rank=180
+  dense rank 150 rho=1e-10          1.2e+00  (reference: tsvd, numerical rank 150)
+      QR                     1.4e-04   1.1e+03   1.3e-16   1.3e-01     96.8  -
+      SAS(g=4)               1.6e-01   4.1e+04   1.1e-16   9.8e-02     20.7  -
+      IS-Mom(g=4)            4.5e+06   2.5e+11   1.3e-16   1.9e-01     67.5  -  iters=58
+      IS-Mom(g=20)           1.7e+02   6.2e+06   2.0e-16   2.6e-01     68.3  -  iters=30
+      SPIR(g=3)              3.2e-02   2.9e+04   6.0e-17   8.2e-02    302.6  -  iters=200
+      SPIR(g=6)              1.3e-02   2.2e+04   4.6e-17   5.8e-02    299.1  -  iters=200
+      SPIR(g=12)             1.5e-02   2.3e+04   4.4e-17   8.1e-02    301.1  -  iters=200
+      CQRRPT-LS(g=1.25)     -4.5e-08   3.8e+00   4.7e-16   5.3e-01     38.7  B  rank=150
+  dense rank 150 rho=1e-06          1.2e+00  (reference: tsvd, numerical rank 150)
+      QR                     1.4e-04   1.1e+07   1.3e-16   1.3e-01     94.6  -
+      SAS(g=4)               1.9e-01   4.2e+08   1.1e-16   1.0e-01     20.0  -
+      IS-Mom(g=4)            1.1e+07   6.6e+15   1.2e-16   1.4e-01     69.6  -  iters=58
+      IS-Mom(g=20)           2.0e+02   7.4e+10   2.0e-16   2.8e-01     68.6  -  iters=30
+      SPIR(g=3)              2.4e-02   2.7e+08   6.4e-17   9.2e-02    284.6  -  iters=200
+      SPIR(g=6)              1.3e-02   2.2e+08   4.7e-17   6.0e-02    299.2  -  iters=200
+      SPIR(g=12)             5.6e-03   1.5e+08   5.4e-17   9.2e-02    300.6  -  iters=200
+      CQRRPT-LS(g=1.25)      5.3e-12   3.8e+00   4.6e-16   5.1e-01     37.5  B  rank=150
+  dense rank 150 rho=1e-03          1.2e+00  (reference: tsvd, numerical rank 150)
+      QR                     1.7e-04   1.1e+10   1.3e-16   1.3e-01     98.7  -
+      SAS(g=4)               1.7e-01   4.1e+11   1.1e-16   9.3e-02     19.7  -
+      IS-Mom(g=4)            7.1e+06   3.9e+18   1.3e-16   1.6e-01     70.3  -  iters=58
+      IS-Mom(g=20)           1.5e+02   5.8e+13   1.9e-16   2.3e-01     66.9  -  iters=30
+      SPIR(g=3)              3.9e-02   3.4e+11   4.6e-17   6.9e-02    308.3  -  iters=200
+      SPIR(g=6)              3.5e-02   3.0e+11   5.4e-17   8.5e-02    300.4  -  iters=200
+      SPIR(g=12)             9.4e-03   1.6e+11   5.8e-17   9.9e-02    300.4  -  iters=200
+      CQRRPT-LS(g=1.25)     -6.3e-15   3.8e+00   4.6e-16   5.0e-01     38.6  B  rank=150
+  sparse 1% rank 150 rho=1e-10      3.7e+03  (reference: tsvd, numerical rank 150)
+      QR                     4.2e-04   1.1e+06   2.2e-19   2.4e-04    117.6  -
+      SAS(g=4)               1.9e-01   5.0e+07   4.2e-19   3.8e-04     15.7  -
+      IS-Mom(g=4)            2.6e+11   9.3e+18   2.3e-19   1.9e-04     55.9  -  iters=58
+      IS-Mom(g=20)           1.0e+09   5.8e+16   1.5e-19   1.5e-04     43.6  -  iters=30
+      SPIR(g=3)              4.5e+05   5.0e+13   2.4e-19   1.5e-04    144.2  -  iters=200
+      SPIR(g=6)              1.7e+05   1.6e+13   2.6e-19   2.4e-04    145.8  -  iters=200
+      SPIR(g=12)             5.2e+04   7.8e+12   5.7e-20   2.9e-05    155.0  -  iters=200
+      CQRRPT-LS(g=1.25)     -1.5e-10   1.1e+00   2.5e-16   3.2e-01     31.1  B  rank=150
+  sparse 1% rank 150 rho=1e-06      3.7e+03  (reference: tsvd, numerical rank 150)
+      QR                     3.3e-04   1.1e+10   1.9e-19   2.2e-04    118.5  -
+      SAS(g=4)               2.0e-01   5.0e+11   3.7e-19   3.6e-04     14.4  -
+      IS-Mom(g=4)            2.3e+14   1.2e+26   3.0e-19   2.6e-04     54.4  -  iters=58
+      IS-Mom(g=20)           2.4e+08   1.9e+20   1.1e-19   1.0e-04     43.3  -  iters=30
+      SPIR(g=3)                  inf       inf       inf       inf    150.5  -  iters=200
+      SPIR(g=6)              2.0e+57   1.6e+69   1.1e-19   9.2e-05    152.9  -  iters=200
+      SPIR(g=12)                 inf       inf       inf       inf    148.6  -  iters=178
+      CQRRPT-LS(g=1.25)     -1.9e-13   1.1e+00   2.5e-16   3.1e-01     29.1  B  rank=150
+  sparse 1% rank 150 rho=1e-03      3.7e+03  (reference: tsvd, numerical rank 150)
+      QR                     4.0e-04   1.1e+13   2.2e-19   2.8e-04    115.6  -
+      SAS(g=4)               1.9e-01   5.0e+14   3.7e-19   3.4e-04     14.5  -
+      IS-Mom(g=4)            2.8e+14   9.1e+28   2.6e-19   2.3e-04     54.0  -  iters=58
+      IS-Mom(g=20)           1.5e+07   6.1e+21   2.1e-19   2.7e-04     42.8  -  iters=30
+      SPIR(g=3)                  inf       inf       inf       inf     85.9  -  iters=106
+      SPIR(g=6)                  inf       inf       inf       inf     86.4  -  iters=45
+      SPIR(g=12)                 inf       inf       inf       inf     41.6  -  iters=106
+      CQRRPT-LS(g=1.25)      1.4e-16   1.1e+00   2.4e-16   2.9e-01     28.7  B  rank=150
+  [Exp. 4 took 83 s]
+
+EXP 5  N4 / Leaf 4: 100000 x 300, kappa = 1e4, ||r*||/||b|| = 1e-3, zeta = 4; density x #RHS, SPIR gamma in (3, 6, 12)
+  density=0.100%  k=1                QR 370 | SAS 20.92(x) | IS-Momentum 49.13 | SPIR 33.55 | CQRRPT-LS 102.2  => SPIR(g=6)
+  density=0.100%  k=5                QR 389.9 | SAS 23.67(x) | IS-Momentum 100.2 | SPIR 48.59 | CQRRPT-LS 105.2  => SPIR(g=12)
+  density=0.100%  k=10               QR 388.8 | SAS 25.57(x) | IS-Momentum 131.2 | SPIR 57.77 | CQRRPT-LS 106.9  => SPIR(g=12)
+  density=0.100%  k=25               QR 398.4 | SAS 26.59(x) | IS-Momentum 220.2 | SPIR 92.73 | CQRRPT-LS 106.4  => SPIR(g=12)
+  density=0.100%  k=50               QR 428.2 | SAS 26.64(x) | IS-Momentum 400.6 | SPIR 144.8 | CQRRPT-LS 113  => CQRRPT-LS(g=1.25)
+  density=0.500%  k=1                QR 371.7 | SAS 28.51(x) | IS-Momentum 82.88 | SPIR 62.98 | CQRRPT-LS 110.9  => SPIR(g=12)
+  density=0.500%  k=5                QR 391.7 | SAS 31.94(x) | IS-Momentum 136.6 | SPIR 83.29 | CQRRPT-LS 112.3  => SPIR(g=12)
+  density=0.500%  k=10               QR 391.7 | SAS 35.2(x) | IS-Momentum 167.4 | SPIR 94.26 | CQRRPT-LS 114.6  => SPIR(g=12)
+  density=0.500%  k=25               QR 406.9 | SAS 34.13(x) | IS-Momentum 275 | SPIR 140.8 | CQRRPT-LS 113.5  => CQRRPT-LS(g=1.25)
+  density=0.500%  k=50               QR 426.1 | SAS 34.18(x) | IS-Momentum 384.2 | SPIR 205 | CQRRPT-LS 117.9  => CQRRPT-LS(g=1.25)
+  density=1.000%  k=1                QR 363.2 | SAS 29.15(x) | IS-Momentum 88.27 | SPIR 64.37 | CQRRPT-LS 110.5  => SPIR(g=12)
+  density=1.000%  k=5                QR 388.9 | SAS 32.02(x) | IS-Momentum 129 | SPIR 74.77 | CQRRPT-LS 113.9  => SPIR(g=12)
+  density=1.000%  k=10               QR 377.5 | SAS 33.15(x) | IS-Momentum 163.6 | SPIR 79.33 | CQRRPT-LS 116.4  => SPIR(g=6)
+  density=1.000%  k=25               QR 407.2 | SAS 38.57(x) | IS-Momentum 220.6 | SPIR 116.1 | CQRRPT-LS 118.9  => SPIR(g=12)
+  density=1.000%  k=50               QR 430.7 | SAS 39.76(x) | IS-Momentum 271.2 | SPIR 142.4 | CQRRPT-LS 120.7  => CQRRPT-LS(g=1.25)
+  density=2.000%  k=1                QR 377.5 | SAS 31.06(x) | IS-Momentum 90.78 | SPIR 69.24 | CQRRPT-LS 120.4  => SPIR(g=6)
+  density=2.000%  k=5                QR 443.2 | SAS 39.47(x) | IS-Momentum 153.8 | SPIR 89.24 | CQRRPT-LS 124.4  => SPIR(g=6)
+  density=2.000%  k=10               QR 390.6 | SAS 33.89(x) | IS-Momentum 167.2 | SPIR 86.12 | CQRRPT-LS 116.4  => SPIR(g=12)
+  density=2.000%  k=25               QR 399.4 | SAS 36.41(x) | IS-Momentum 183.4 | SPIR 124.7 | CQRRPT-LS 118.4  => CQRRPT-LS(g=1.25)
+  density=2.000%  k=50               QR 429.1 | SAS 37.88(x) | IS-Momentum 284.3 | SPIR 142.8 | CQRRPT-LS 123.7  => CQRRPT-LS(g=1.25)
+  density=5.000%  k=1                QR 373.3 | SAS 35.12(x) | IS-Momentum 104 | SPIR 78.25 | CQRRPT-LS 120.6  => SPIR(g=6)
+  density=5.000%  k=5                QR 404.7 | SAS 37.73(x) | IS-Momentum 162.8 | SPIR 96.13 | CQRRPT-LS 123.7  => SPIR(g=12)
+  density=5.000%  k=10               QR 385.5 | SAS 39.7(x) | IS-Momentum 186.6 | SPIR 107.7 | CQRRPT-LS 121.9  => SPIR(g=12)
+  density=5.000%  k=25               QR 397.9 | SAS 44.12(x) | IS-Momentum 259 | SPIR 148.3 | CQRRPT-LS 122.1  => CQRRPT-LS(g=1.25)
+  density=5.000%  k=50               QR 434.1 | SAS 41.49(x) | IS-Momentum 325.7 | SPIR 191.6 | CQRRPT-LS 124.4  => CQRRPT-LS(g=1.25)
+  density=10.000% k=1                QR 377.1 | SAS 42.55(x) | IS-Momentum 118.2 | SPIR 88.68 | CQRRPT-LS 125.9  => SPIR(g=6)
+  density=10.000% k=5                QR 408.2 | SAS 43.53(x) | IS-Momentum 205.5 | SPIR 139.3 | CQRRPT-LS 128.4  => CQRRPT-LS(g=1.25)
+  density=10.000% k=10               QR 389.6 | SAS 44.33(x) | IS-Momentum 240.7 | SPIR 145.5 | CQRRPT-LS 130.3  => CQRRPT-LS(g=1.25)
+  density=10.000% k=25               QR 414.5 | SAS 45.67(x) | IS-Momentum 312.9 | SPIR 195.8 | CQRRPT-LS 130.2  => CQRRPT-LS(g=1.25)
+  density=10.000% k=50               QR 422.9 | SAS 47.05(x) | IS-Momentum 454.6 | SPIR 343.8 | CQRRPT-LS 142.7  => CQRRPT-LS(g=1.25)
+  density=25.000% k=1                QR 374.6 | SAS 49.23(x) | IS-Momentum 154.2 | SPIR 114.4 | CQRRPT-LS 145.4  => SPIR(g=6)
+  density=25.000% k=5                QR 399.6 | SAS 51.76(x) | IS-Momentum 319.9 | SPIR 214.3 | CQRRPT-LS 152.3  => CQRRPT-LS(g=1.25)
+  density=25.000% k=10               QR 395.3 | SAS 53.19(x) | IS-Momentum 353.9 | SPIR 239.6 | CQRRPT-LS 151.6  => CQRRPT-LS(g=1.25)
+  density=25.000% k=25               QR 420.1 | SAS 55.4(x) | IS-Momentum 487.8 | SPIR 376.2 | CQRRPT-LS 156.8  => CQRRPT-LS(g=1.25)
+  density=25.000% k=50               QR 435.5 | SAS 56.11(x) | IS-Momentum 788.7 | SPIR 603.9 | CQRRPT-LS 157.4  => CQRRPT-LS(g=1.25)
+  density=100.000% k=1               QR 292.6 | SAS 39.8(x) | IS-Momentum 177.5 | SPIR 134.9 | CQRRPT-LS 131.5  => CQRRPT-LS(g=1.25)
+  density=100.000% k=5               QR 313.8 | SAS 42.92(x) | IS-Momentum 322.6 | SPIR 211.7 | CQRRPT-LS 122  => CQRRPT-LS(g=1.25)
+  density=100.000% k=10              QR 307.4 | SAS 43.24(x) | IS-Momentum 380.2 | SPIR 257.4 | CQRRPT-LS 124.3  => CQRRPT-LS(g=1.25)
+  density=100.000% k=25              QR 321.6 | SAS 44.16(x) | IS-Momentum 531.9 | SPIR 366.8 | CQRRPT-LS 122  => CQRRPT-LS(g=1.25)
+  density=100.000% k=50              QR 342.3 | SAS 46.4(x) | IS-Momentum 730.3 | SPIR 519.2 | CQRRPT-LS 127.3  => CQRRPT-LS(g=1.25)
+  [Exp. 5 took 362 s]
+
+EXP 6  N5 / Leaves 5-6: kappa x ||r*||/||b|| x k, zeta = 4; sparse = 1% nonzeros.  P = kappa_hat * r_hat/||B|| (Step 0, d = 3n)
+  sp k=1e+01 r=1e-10 k=1  P=2e-09    QR 372.1 | SAS 30.05(x) | IS-Momentum 88.17 | SPIR 49.58 | CQRRPT-LS 111.2  => SPIR(g=6)
+  sp k=1e+01 r=1e-10 k=10 P=2e-09    QR 392.4 | SAS 32.87(x) | IS-Momentum 156.9 | SPIR 61.2 | CQRRPT-LS 115.1  => SPIR(g=6)
+  sp k=1e+01 r=1e-10 k=50 P=2e-09    QR 420.5 | SAS 35.43(x) | IS-Momentum 244.4 | SPIR 89.46 | CQRRPT-LS 115.8  => SPIR(g=12)
+  sp k=1e+01 r=1e-06 k=1  P=2e-05    QR 372.4 | SAS 29.77(x) | IS-Momentum 85.6 | SPIR 59.84 | CQRRPT-LS 110.6  => SPIR(g=6)
+  sp k=1e+01 r=1e-06 k=10 P=2e-05    QR 401.3 | SAS 33.02(x) | IS-Momentum 154.6 | SPIR 72.32 | CQRRPT-LS 113.4  => SPIR(g=6)
+  sp k=1e+01 r=1e-06 k=50 P=2e-05    QR 423 | SAS 36.28(x) | IS-Momentum 248.1 | SPIR 113 | CQRRPT-LS 118.1  => SPIR(g=12)
+  sp k=1e+01 r=1e-03 k=1  P=2e-02    QR 365.6 | SAS 30.39(x) | IS-Momentum 87.16 | SPIR 63.65 | CQRRPT-LS 110.4  => SPIR(g=12)
+  sp k=1e+01 r=1e-03 k=10 P=2e-02    QR 388.7 | SAS 32.54(x) | IS-Momentum 154.4 | SPIR 78.17 | CQRRPT-LS 113  => SPIR(g=6)
+  sp k=1e+01 r=1e-03 k=50 P=2e-02    QR 426.4 | SAS 34.59(x) | IS-Momentum 248.8 | SPIR 132.7 | CQRRPT-LS 119.4  => CQRRPT-LS(g=1.25)
+  sp k=1e+01 r=5e-01 k=1  P=1e+01    QR 363.6 | SAS 30.26(x) | IS-Momentum 86.7 | SPIR 71.15 | CQRRPT-LS 108.3  => SPIR(g=12)
+  sp k=1e+01 r=5e-01 k=10 P=1e+01    QR 388.8 | SAS 33.27(x) | IS-Momentum 154.1 | SPIR 87.82 | CQRRPT-LS 111.8  => SPIR(g=12)
+  sp k=1e+01 r=5e-01 k=50 P=1e+01    QR 419.9 | SAS 35.36(x) | IS-Momentum 240.8 | SPIR 143.9 | CQRRPT-LS 118.9  => CQRRPT-LS(g=1.25)
+  sp k=1e+04 r=1e-10 k=1  P=2e-06    QR 371.4 | SAS 29.03(x) | IS-Momentum 84.66 | SPIR 49.94 | CQRRPT-LS 109.1  => SPIR(g=6)
+  sp k=1e+04 r=1e-10 k=10 P=2e-06    QR 385.4 | SAS 32.4(x) | IS-Momentum 158.9 | SPIR 59.37 | CQRRPT-LS 114.1  => SPIR(g=6)
+  sp k=1e+04 r=1e-10 k=50 P=2e-06    QR 427.4 | SAS 34.74(x) | IS-Momentum 244 | SPIR 90.94 | CQRRPT-LS 119.2  => SPIR(g=12)
+  sp k=1e+04 r=1e-06 k=1  P=2e-02    QR 370 | SAS 29.23(x) | IS-Momentum 87.15 | SPIR 57.65 | CQRRPT-LS 111.7  => SPIR(g=6)
+  sp k=1e+04 r=1e-06 k=10 P=2e-02    QR 387.7 | SAS 34.38(x) | IS-Momentum 155.6 | SPIR 74.69 | CQRRPT-LS 115.7  => SPIR(g=6)
+  sp k=1e+04 r=1e-06 k=50 P=2e-02    QR 420.6 | SAS 35(x) | IS-Momentum 250.4 | SPIR 115.7 | CQRRPT-LS 119.3  => SPIR(g=12)
+  sp k=1e+04 r=1e-03 k=1  P=2e+01    QR 372.5 | SAS 30.36(x) | IS-Momentum 88.86 | SPIR 66.32 | CQRRPT-LS 111.7  => SPIR(g=12)
+  sp k=1e+04 r=1e-03 k=10 P=2e+01    QR 386.9 | SAS 35.96(x) | IS-Momentum 169.3 | SPIR 81.29 | CQRRPT-LS 119.9  => SPIR(g=6)
+  sp k=1e+04 r=1e-03 k=50 P=2e+01    QR 427.6 | SAS 36.88(x) | IS-Momentum 265.2 | SPIR 139 | CQRRPT-LS 119.8  => CQRRPT-LS(g=1.25)
+  sp k=1e+04 r=5e-01 k=1  P=8e+03    QR 375.3 | SAS 30.22(x) | IS-Momentum 87.78 | SPIR 70.51 | CQRRPT-LS 109.9  => SPIR(g=12)
+  sp k=1e+04 r=5e-01 k=10 P=8e+03    QR 383.7 | SAS 32.97(x) | IS-Momentum 157.9 | SPIR 88.19 | CQRRPT-LS 115.1  => SPIR(g=12)
+  sp k=1e+04 r=5e-01 k=50 P=8e+03    QR 426.4 | SAS 34.56(x) | IS-Momentum 251.3 | SPIR 147.5 | CQRRPT-LS 122.6  => CQRRPT-LS(g=1.25)
+  sp k=1e+08 r=1e-10 k=1  P=1e-02    QR 369.2 | SAS 29.32(x) | IS-Momentum 88.1 | SPIR 49.09 | CQRRPT-LS 110.2  => SPIR(g=6)
+  sp k=1e+08 r=1e-10 k=10 P=2e-02    QR 400.1 | SAS 33.64(x) | IS-Momentum 156.8 | SPIR 60.22 | CQRRPT-LS 114.8  => SPIR(g=6)
+  sp k=1e+08 r=1e-10 k=50 P=2e-02    QR 422.2 | SAS 33.76(x) | IS-Momentum 251.6 | SPIR 94.69 | CQRRPT-LS 120.4  => SPIR(g=12)
+  sp k=1e+08 r=1e-06 k=1  P=1e+02    QR 368.6 | SAS 29.35(x) | IS-Momentum 86.57 | SPIR 60.15 | CQRRPT-LS 109.6  => SPIR(g=6)
+  sp k=1e+08 r=1e-06 k=10 P=2e+02    QR 394.3 | SAS 33.43(x) | IS-Momentum 152.7 | SPIR 71.25 | CQRRPT-LS 115.7  => SPIR(g=12)
+  sp k=1e+08 r=1e-06 k=50 P=2e+02    QR 426.1 | SAS 35.22(x) | IS-Momentum 246.6 | SPIR 117.1 | CQRRPT-LS 117.4  => SPIR(g=12)
+  sp k=1e+08 r=1e-03 k=1  P=1e+05    QR 294.2 | SAS 21.59(x) | IS-Momentum 67.6 | SPIR 51.83 | CQRRPT-LS 88.45  => SPIR(g=6)
+  sp k=1e+08 r=1e-03 k=10 P=2e+05    QR 312.5 | SAS 24.97(x) | IS-Momentum 124.1 | SPIR 62.72 | CQRRPT-LS 89.9  => SPIR(g=12)
+  sp k=1e+08 r=1e-03 k=50 P=2e+05    QR 337.6 | SAS 25.4(x) | IS-Momentum 190.7 | SPIR 111.8 | CQRRPT-LS 93.4  => CQRRPT-LS(g=1.25)
+  sp k=1e+08 r=5e-01 k=1  P=7e+07    QR 296.7 | SAS 21.76(x) | IS-Momentum 69.08 | SPIR 55.58 | CQRRPT-LS 86.36  => SPIR(g=12)
+  sp k=1e+08 r=5e-01 k=10 P=8e+07    QR 316.3 | SAS 26.54(x) | IS-Momentum 126.9 | SPIR 69.74 | CQRRPT-LS 91.01  => SPIR(g=12)
+  sp k=1e+08 r=5e-01 k=50 P=8e+07    QR 347.6 | SAS 26.33(x) | IS-Momentum 197.2 | SPIR 126.5 | CQRRPT-LS 96.95  => CQRRPT-LS(g=1.25)
+  sp k=1e+10 r=1e-10 k=1  P=1e+00    QR 300.5 | SAS 23.08(x) | IS-Momentum 71.01 | SPIR 40.96 | CQRRPT-LS 86.24  => SPIR(g=3)
+  sp k=1e+10 r=1e-10 k=10 P=2e+00    QR 320.2 | SAS 27.94(x) | IS-Momentum 134.6 | SPIR 49.88 | CQRRPT-LS 92.39  => SPIR(g=6)
+  sp k=1e+10 r=1e-10 k=50 P=2e+00    QR 342.1 | SAS 26.07(x) | IS-Momentum 196.2 | SPIR 74.5 | CQRRPT-LS 91.67  => SPIR(g=12)
+  sp k=1e+10 r=1e-06 k=1  P=1e+04    QR 298.9 | SAS 21.54(x) | IS-Momentum 68.86 | SPIR 46.19 | CQRRPT-LS 86.23  => SPIR(g=12)
+  sp k=1e+10 r=1e-06 k=10 P=2e+04    QR 312 | SAS 26.64(x) | IS-Momentum 132.2 | SPIR 60.02 | CQRRPT-LS 90.33  => SPIR(g=6)
+  sp k=1e+10 r=1e-06 k=50 P=2e+04    QR 342.2 | SAS 27.99(x) | IS-Momentum 208.6 | SPIR 95.47 | CQRRPT-LS 93.76  => CQRRPT-LS(g=1.25)
+  sp k=1e+10 r=1e-03 k=1  P=1e+07    QR 304.4 | SAS 23.9(x) | IS-Momentum 70.17 | SPIR 51.73 | CQRRPT-LS 88.22  => SPIR(g=12)
+  sp k=1e+10 r=1e-03 k=10 P=2e+07    QR 315.6 | SAS 25.04(x) | IS-Momentum 125.9 | SPIR 64.63 | CQRRPT-LS 90.14  => SPIR(g=6)
+  sp k=1e+10 r=1e-03 k=50 P=2e+07    QR 340.9 | SAS 25.42(x) | IS-Momentum 214 | SPIR 112.6 | CQRRPT-LS 94.09  => CQRRPT-LS(g=1.25)
+  sp k=1e+10 r=5e-01 k=1  P=7e+09    QR 299.4 | SAS 23.91(x) | IS-Momentum 71 | SPIR 59.17 | CQRRPT-LS 89.51  => SPIR(g=12)
+  sp k=1e+10 r=5e-01 k=10 P=8e+09    QR 318.5 | SAS 25.77(x) | IS-Momentum 128.9 | SPIR 70.9 | CQRRPT-LS 91.27  => SPIR(g=12)
+  sp k=1e+10 r=5e-01 k=50 P=8e+09    QR 343.5 | SAS 26.13(x) | IS-Momentum 204.4 | SPIR 123.7 | CQRRPT-LS 95.79  => CQRRPT-LS(g=1.25)
+  de k=1e+01 r=1e-10 k=1  P=2e-09    QR 152.6 | SAS 22.83(x) | IS-Momentum 90.46 | SPIR 49.29 | CQRRPT-LS 62.97  => SPIR(g=12)
+  de k=1e+01 r=1e-10 k=10 P=2e-09    QR 165.2 | SAS 27.3(x) | IS-Momentum 250.6 | SPIR 94.66 | CQRRPT-LS 60.35  => CQRRPT-LS(g=1.25)
+  de k=1e+01 r=1e-10 k=50 P=2e-09    QR 186.2 | SAS 27.36(x) | IS-Momentum 464.1 | SPIR 170.3 | CQRRPT-LS 64.17  => CQRRPT-LS(g=1.25)
+  de k=1e+01 r=1e-06 k=1  P=2e-05    QR 156.4 | SAS 24.01(x) | IS-Momentum 89.88 | SPIR 57.45 | CQRRPT-LS 60.15  => SPIR(g=12)
+  de k=1e+01 r=1e-06 k=10 P=2e-05    QR 160.4 | SAS 26.73(x) | IS-Momentum 249.9 | SPIR 130.9 | CQRRPT-LS 60.98  => CQRRPT-LS(g=1.25)
+  de k=1e+01 r=1e-06 k=50 P=2e-05    QR 185.9 | SAS 26.53(x) | IS-Momentum 461.4 | SPIR 245.5 | CQRRPT-LS 63.29  => CQRRPT-LS(g=1.25)
+  de k=1e+01 r=1e-03 k=1  P=2e-02    QR 155 | SAS 22.16(x) | IS-Momentum 91.23 | SPIR 65.04 | CQRRPT-LS 63.2  => CQRRPT-LS(g=1.25)
+  de k=1e+01 r=1e-03 k=10 P=2e-02    QR 161.8 | SAS 26.99(x) | IS-Momentum 248.7 | SPIR 155.6 | CQRRPT-LS 59.34  => CQRRPT-LS(g=1.25)
+  de k=1e+01 r=1e-03 k=50 P=2e-02    QR 183.3 | SAS 27.89(x) | IS-Momentum 461.2 | SPIR 306.6 | CQRRPT-LS 64.14  => CQRRPT-LS(g=1.25)
+  de k=1e+01 r=5e-01 k=1  P=1e+01    QR 152.6 | SAS 24.5(x) | IS-Momentum 92.92 | SPIR 75.38 | CQRRPT-LS 62.08  => CQRRPT-LS(g=1.25)
+  de k=1e+01 r=5e-01 k=10 P=1e+01    QR 163.4 | SAS 25.62(x) | IS-Momentum 257.1 | SPIR 205.3 | CQRRPT-LS 61.19  => CQRRPT-LS(g=1.25)
+  de k=1e+01 r=5e-01 k=50 P=1e+01    QR 184.6 | SAS 27.91(x) | IS-Momentum 466.8 | SPIR 387.4 | CQRRPT-LS 63.6  => CQRRPT-LS(g=1.25)
+  de k=1e+04 r=1e-10 k=1  P=2e-06    QR 152.9 | SAS 22.34(x) | IS-Momentum 90.42 | SPIR 48.03 | CQRRPT-LS 62.56  => SPIR(g=12)
+  de k=1e+04 r=1e-10 k=10 P=2e-06    QR 163.4 | SAS 27.22(x) | IS-Momentum 252.5 | SPIR 92.87 | CQRRPT-LS 61.12  => CQRRPT-LS(g=1.25)
+  de k=1e+04 r=1e-10 k=50 P=2e-06    QR 184.7 | SAS 27.16(x) | IS-Momentum 472.3 | SPIR 174.4 | CQRRPT-LS 64.74  => CQRRPT-LS(g=1.25)
+  de k=1e+04 r=1e-06 k=1  P=2e-02    QR 150.4 | SAS 22.28(x) | IS-Momentum 90.74 | SPIR 59.5 | CQRRPT-LS 62  => SPIR(g=12)
+  de k=1e+04 r=1e-06 k=10 P=2e-02    QR 160.9 | SAS 25.36(x) | IS-Momentum 256.1 | SPIR 129.5 | CQRRPT-LS 61.28  => CQRRPT-LS(g=1.25)
+  de k=1e+04 r=1e-06 k=50 P=2e-02    QR 181.6 | SAS 27.96(x) | IS-Momentum 462.4 | SPIR 243.6 | CQRRPT-LS 63.84  => CQRRPT-LS(g=1.25)
+  de k=1e+04 r=1e-03 k=1  P=2e+01    QR 152.3 | SAS 21.68(x) | IS-Momentum 91.18 | SPIR 64.46 | CQRRPT-LS 60.47  => CQRRPT-LS(g=1.25)
+  de k=1e+04 r=1e-03 k=10 P=2e+01    QR 162.1 | SAS 25.67(x) | IS-Momentum 251.8 | SPIR 173.9 | CQRRPT-LS 60.13  => CQRRPT-LS(g=1.25)
+  de k=1e+04 r=1e-03 k=50 P=2e+01    QR 183.3 | SAS 28.23(x) | IS-Momentum 457 | SPIR 330.3 | CQRRPT-LS 63.03  => CQRRPT-LS(g=1.25)
+  de k=1e+04 r=5e-01 k=1  P=8e+03    QR 152 | SAS 22.2(x) | IS-Momentum 89.54 | SPIR 81.11 | CQRRPT-LS 63.23  => CQRRPT-LS(g=1.25)
+  de k=1e+04 r=5e-01 k=10 P=8e+03    QR 162 | SAS 25.46(x) | IS-Momentum 250.4 | SPIR 222.2 | CQRRPT-LS 60.73  => CQRRPT-LS(g=1.25)
+  de k=1e+04 r=5e-01 k=50 P=8e+03    QR 187.4 | SAS 26.18(x) | IS-Momentum 486.6 | SPIR 448.5 | CQRRPT-LS 64.17  => CQRRPT-LS(g=1.25)
+  de k=1e+08 r=1e-10 k=1  P=2e-02    QR 153.3 | SAS 22.22(x) | IS-Momentum 88.5 | SPIR 47.69 | CQRRPT-LS 61.5  => SPIR(g=12)
+  de k=1e+08 r=1e-10 k=10 P=2e-02    QR 164.7 | SAS 25.8(x) | IS-Momentum 254.7 | SPIR 100.3 | CQRRPT-LS 65.24  => CQRRPT-LS(g=1.25)
+  de k=1e+08 r=1e-10 k=50 P=2e-02    QR 187.9 | SAS 26.13(x) | IS-Momentum 462.6 | SPIR 171.1 | CQRRPT-LS 62.59  => CQRRPT-LS(g=1.25)
+  de k=1e+08 r=1e-06 k=1  P=2e+02    QR 153.6 | SAS 23.36(x) | IS-Momentum 92.04 | SPIR 61.88 | CQRRPT-LS 60.46  => CQRRPT-LS(g=1.25)
+  de k=1e+08 r=1e-06 k=10 P=2e+02    QR 161.4 | SAS 25.56(x) | IS-Momentum 250.3 | SPIR 159.2 | CQRRPT-LS 68.24  => CQRRPT-LS(g=1.25)
+  de k=1e+08 r=1e-06 k=50 P=2e+02    QR 186.9 | SAS 26.42(x) | IS-Momentum 467 | SPIR 285.9 | CQRRPT-LS 64.25  => CQRRPT-LS(g=1.25)
+  de k=1e+08 r=1e-03 k=1  P=2e+05    QR 151.9 | SAS 23.33(x) | IS-Momentum 91.49 | SPIR 75.26 | CQRRPT-LS 60.74  => CQRRPT-LS(g=1.25)
+  de k=1e+08 r=1e-03 k=10 P=2e+05    QR 162.3 | SAS 26.28(x) | IS-Momentum 251.6 | SPIR 218.9 | CQRRPT-LS 65.7  => CQRRPT-LS(g=1.25)
+  de k=1e+08 r=1e-03 k=50 P=2e+05    QR 184.4 | SAS 27.46(x) | IS-Momentum 476.9 | SPIR 402.1 | CQRRPT-LS 63.19  => CQRRPT-LS(g=1.25)
+  de k=1e+08 r=5e-01 k=1  P=8e+07    QR 150.6 | SAS 21.54(x) | IS-Momentum 87.71(fwd) | SPIR 88.36 | CQRRPT-LS 60.15  => CQRRPT-LS(g=1.25)
+  de k=1e+08 r=5e-01 k=10 P=8e+07    QR 160.5 | SAS 25.23(x) | IS-Momentum 257.5(fwd) | SPIR 254.7 | CQRRPT-LS 60.69  => CQRRPT-LS(g=1.25)
+  de k=1e+08 r=5e-01 k=50 P=8e+07    QR 184.3 | SAS 27.18(x) | IS-Momentum 466.5(fwd) | SPIR 510.7 | CQRRPT-LS 62.89  => CQRRPT-LS(g=1.25)
+  de k=1e+10 r=1e-10 k=1  P=2e+00    QR 155.1 | SAS 22.03(x) | IS-Momentum 88 | SPIR 47.95 | CQRRPT-LS 62.14  => SPIR(g=12)
+  de k=1e+10 r=1e-10 k=10 P=2e+00    QR 164.3 | SAS 24.57(x) | IS-Momentum 250.2 | SPIR 95.1 | CQRRPT-LS 62.36  => CQRRPT-LS(g=1.25)
+  de k=1e+10 r=1e-10 k=50 P=2e+00    QR 184 | SAS 27.38(x) | IS-Momentum 480.4 | SPIR 174.9 | CQRRPT-LS 62.35  => CQRRPT-LS(g=1.25)
+  de k=1e+10 r=1e-06 k=1  P=2e+04    QR 153.4 | SAS 23.67(x) | IS-Momentum 88.53 | SPIR 62.49 | CQRRPT-LS 60.83  => CQRRPT-LS(g=1.25)
+  de k=1e+10 r=1e-06 k=10 P=2e+04    QR 171.1 | SAS 28.12(x) | IS-Momentum 261.4 | SPIR 165.1 | CQRRPT-LS 59.38  => CQRRPT-LS(g=1.25)
+  de k=1e+10 r=1e-06 k=50 P=2e+04    QR 184 | SAS 26.4(x) | IS-Momentum 465.5 | SPIR 329.6 | CQRRPT-LS 63.81  => CQRRPT-LS(g=1.25)
+  de k=1e+10 r=1e-03 k=1  P=2e+07    QR 157.2 | SAS 24.4(x) | IS-Momentum 93.16 | SPIR 82.55 | CQRRPT-LS 63.08  => CQRRPT-LS(g=1.25)
+  de k=1e+10 r=1e-03 k=10 P=2e+07    QR 161.2 | SAS 25.25(x) | IS-Momentum 248.1(fwd) | SPIR 213.5 | CQRRPT-LS 60.2  => CQRRPT-LS(g=1.25)
+  de k=1e+10 r=1e-03 k=50 P=2e+07    QR 186 | SAS 27.36(x) | IS-Momentum 477.7(fwd) | SPIR 452.6 | CQRRPT-LS 63.53  => CQRRPT-LS(g=1.25)
+  de k=1e+10 r=5e-01 k=1  P=8e+09    QR 153.2 | SAS 22.71(x) | IS-Momentum 89.88(fwd) | SPIR 93.69 | CQRRPT-LS 65.12  => CQRRPT-LS(g=1.25)
+  de k=1e+10 r=5e-01 k=10 P=8e+09    QR 164.9 | SAS 26.31(x) | IS-Momentum 247.7(fwd) | SPIR 263.1 | CQRRPT-LS 61.7  => CQRRPT-LS(g=1.25)
+  de k=1e+10 r=5e-01 k=50 P=8e+09    QR 183 | SAS 25.92(x) | IS-Momentum 457.9(fwd) | SPIR 546.1 | CQRRPT-LS 63.03  => CQRRPT-LS(g=1.25)
+  [Exp. 6 took 706 s]
+
+====================================================================================================
+DERIVED TABLES AND FITS
+====================================================================================================
+    Step 0's kappa_hat / kappa on the coherent matrix, [min, max] over sketches: zeta=1: [1.12e+03, 5.69e+03], zeta=2: [1, 1.22e+03], zeta=4: [1.13, 1.46], zeta=8: [1.14, 1.4]
+
+[Step 0 / zeta]  minimum safe zeta per solver variant (no failure at it or above, coherent + incoherent A)
+    SAS(g=4)             min safe zeta = 4    coherent-A failures by zeta: 1: 20/20, 2: 1/20, 4: 0/20, 8: 0/20
+    IS-Mom(g=4)          min safe zeta = none (fails even at the largest zeta)    coherent-A failures by zeta: 1: 20/20, 2: 20/20, 4: 15/20, 8: 6/20
+    IS-Mom(g=20)         min safe zeta = none (fails even at the largest zeta)    coherent-A failures by zeta: 1: 18/20, 2: 20/20, 4: 13/20, 8: 1/20
+    SPIR(g=3)            min safe zeta = 1    coherent-A failures by zeta: 1: 0/20, 2: 0/20, 4: 0/20, 8: 0/20
+    SPIR(g=12)           min safe zeta = 1    coherent-A failures by zeta: 1: 0/20, 2: 0/20, 4: 0/20, 8: 0/20
+    CQRRPT-LS(g=1.25)    min safe zeta = 4    coherent-A failures by zeta: 1: 20/20, 2: 20/20, 4: 0/20, 8: 0/20
+    Step0-kappa_hat(g=3) min safe zeta = 4    coherent-A failures by zeta: 1: 20/20, 2: 5/20, 4: 0/20, 8: 0/20
+    cost of zeta = 8 vs 4 on the coherent matrix: SAS(g=4) 1.72x, IS-Mom(g=4) 1.19x, IS-Mom(g=20) 1.18x, SPIR(g=3) 1.18x, SPIR(g=12) 1.20x, CQRRPT-LS(g=1.25) 1.56x
+    cost of zeta = 8 vs 4 on the incoherent matrix: SAS(g=4) 1.71x, IS-Mom(g=4) 1.18x, IS-Mom(g=20) 1.16x, SPIR(g=3) 1.26x, SPIR(g=12) 1.17x, CQRRPT-LS(g=1.25) 1.56x
+    sketch distortion on range(A), median over sketches (Gaussian theory sqrt(n/d)):
+      coherent    zeta=1: g=1.25: 1.24 (0.89)  g=3: 1.00 (0.58)  g=4: 1.00 (0.50)  g=12: 1.00 (0.29)  g=20: 1.00 (0.22)
+      coherent    zeta=2: g=1.25: 1.05 (0.89)  g=3: 0.75 (0.58)  g=4: 0.69 (0.50)  g=12: 0.46 (0.29)  g=20: 0.29 (0.22)
+      coherent    zeta=4: g=1.25: 0.91 (0.89)  g=3: 0.62 (0.58)  g=4: 0.53 (0.50)  g=12: 0.34 (0.29)  g=20: 0.31 (0.22)
+      coherent    zeta=8: g=1.25: 0.87 (0.89)  g=3: 0.58 (0.58)  g=4: 0.50 (0.50)  g=12: 0.30 (0.29)  g=20: 0.24 (0.22)
+      incoherent  zeta=1: g=1.25: 0.89 (0.89)  g=3: 0.56 (0.58)  g=4: 0.50 (0.50)  g=12: 0.29 (0.29)  g=20: 0.22 (0.22)
+      incoherent  zeta=2: g=1.25: 0.89 (0.89)  g=3: 0.57 (0.58)  g=4: 0.49 (0.50)  g=12: 0.28 (0.29)  g=20: 0.22 (0.22)
+      incoherent  zeta=4: g=1.25: 0.88 (0.89)  g=3: 0.57 (0.58)  g=4: 0.50 (0.50)  g=12: 0.29 (0.29)  g=20: 0.22 (0.22)
+      incoherent  zeta=8: g=1.25: 0.89 (0.89)  g=3: 0.57 (0.58)  g=4: 0.49 (0.50)  g=12: 0.30 (0.29)  g=20: 0.22 (0.22)
+
+[Step 0 / diagnostics]  accuracy of kappa_hat = cond(R) and r_hat/||B||  (ratio = estimate / truth)
+    d = 3n: kappa_hat/kappa in [1.10, 1.69]   (Fact 1 allows [0.27, 3.73]);   r_hat/r* in [1.13, 1.28]   (Gaussian theory 1.22)
+    d = 6n: kappa_hat/kappa in [1.03, 1.27]   (Fact 1 allows [0.42, 2.38]);   r_hat/r* in [1.07, 1.11]   (Gaussian theory 1.10)
+    d = 12n: kappa_hat/kappa in [0.99, 1.14]   (Fact 1 allows [0.55, 1.81]);   r_hat/r* in [1.04, 1.05]   (Gaussian theory 1.04)
+    (72 cells: kappa in 1e1..1e12, ||r*||/||b|| in 1e-8..0.5, dense and sparse, 5 sketches each)
+
+[N1]  fastest backward-stable solver per (m/n, n) cell   [time(QR) / time(best randomized)]
+      n \ m/n                   2                   4                  10                  50                 500
+           20           QR [0.08]           QR [0.12]           QR [0.17]           QR [0.22]           QR [0.56]
+           50           QR [0.31]           QR [0.35]           QR [0.39]           QR [0.75]         SPIR [1.40]
+           80           QR [0.42]           QR [0.36]           QR [0.84]    CQRRPT-LS [1.11]         SPIR [1.72]
+          100           QR [0.51]           QR [0.50]           QR [0.84]    CQRRPT-LS [1.76]    CQRRPT-LS [1.98]
+          200           QR [0.42]           QR [0.64]    CQRRPT-LS [1.02]    CQRRPT-LS [1.93]    CQRRPT-LS [2.28]
+          500           QR [0.43]           QR [0.68]    CQRRPT-LS [1.09]    CQRRPT-LS [2.05]                   -
+    best rule 'randomized iff m/n >= a and n >= b':  a = 50, b = 50   (3/29 cells misrouted, mean regret 1.5%)
+    brackets: the m/n crossover lies in (10, 50], the n crossover in (20, 50]
+
+[N2]  SAS (d = ceil((1 + 1/tol) n)) vs the fastest backward-stable exact solver
+    100000 x 200: exact = CQRRPT-LS(g=1.25) 82 ms;  time(SAS)/time(exact) by tol: 0.5: 0.32, 0.2: 0.38, 0.1: 0.41, 0.05: 0.55, 0.02: 0.89, 0.01: 1.57, 0.001: 16.08
+      interpolated break-even: d = m / 8.56   <=>   tol = 0.0174
+    50000 x 200: exact = CQRRPT-LS(g=1.25) 42 ms;  time(SAS)/time(exact) by tol: 0.5: 0.45, 0.2: 0.57, 0.1: 0.69, 0.05: 0.87, 0.02: 1.57, 0.01: 2.85, 0.001: 32.14
+      interpolated break-even: d = m / 9.69   <=>   tol = 0.0403
+    200000 x 100: exact = CQRRPT-LS(g=1.25) 83 ms;  time(SAS)/time(exact) by tol: 0.5: 0.44, 0.2: 0.41, 0.1: 0.41, 0.05: 0.46, 0.02: 0.48, 0.01: 0.64, 0.001: 3.73
+      interpolated break-even: d = m / 11.11   <=>   tol = 0.0056
+    main matrix alone: SAS is faster and meets RS <= tol for tol >= 0.02 (largest winning sketch: d = m / 9.8)
+    best joint rule over all shapes 'SAS iff tol >= t and (1 + 1/tol) n <= m / c':  t = 0.01, c = 9.8   (0/21 cells misrouted)
+    interpolated break-even c over shapes: 8.56, 9.69, 11.11   (max = 11.11: the conservative choice)
+
+[N3]  where do the full-rank solvers break down, and where does CQRRPT-LS's rank detection take over?
+      B = backward-stable pass; x = fails only because ||x|| > 1e3 ||x_ref||; - = BE > 1e-13 or non-finite
+    case                             kappa_hat*u            QR   IS-Momentum          SPIR     CQRRPT-LS  CQRRPT rank  |x| SPIR/CQRRPT
+    dense kappa=1e+08 rho=1e-10          1.3e-08       B 5e-16       B 8e-18       B 1e-17       B 1e-15      200/200          1.0e+00
+    dense kappa=1e+08 rho=1e-06          1.3e-08       B 5e-16       B 1e-17       B 1e-17       B 9e-16      200/200          1.0e+00
+    dense kappa=1e+08 rho=1e-03          1.3e-08       B 5e-16       B 1e-15       B 2e-17       B 7e-16      200/200          1.0e+00
+    dense kappa=1e+10 rho=1e-10          1.3e-06       B 4e-16       B 5e-18       B 9e-18       B 1e-15      200/200          1.0e+00
+    dense kappa=1e+10 rho=1e-06          1.3e-06       B 4e-16       B 2e-16       B 1e-17       B 9e-16      200/200          1.0e+00
+    dense kappa=1e+10 rho=1e-03          1.3e-06       B 4e-16       - 1e-13       B 2e-17       B 7e-16      200/200          1.0e+00
+    dense kappa=1e+12 rho=1e-10          1.3e-04       B 5e-16       B 9e-18       B 1e-17       B 9e-16      200/200          1.0e+00
+    dense kappa=1e+12 rho=1e-06          1.3e-04       B 5e-16       B 1e-14       B 2e-17       B 7e-16      200/200          1.0e+00
+    dense kappa=1e+12 rho=1e-03          1.3e-04       B 4e-16       B 3e-14       B 3e-17       B 3e-17      200/200          1.0e+00
+    dense kappa=1e+13 rho=1e-10          1.3e-03       B 5e-16       B 3e-17       B 1e-17       B 9e-16      200/200          1.0e+00
+    dense kappa=1e+13 rho=1e-06          1.3e-03       B 4e-16       B 2e-15       B 2e-17       B 3e-17      200/200          9.7e-01
+    dense kappa=1e+13 rho=1e-03          1.3e-03       x 4e-16       x 5e-15       x 2e-17       x 2e-17      200/200          1.0e+00
+    dense kappa=1e+14 rho=1e-10          1.3e-02       B 4e-16       B 2e-16       B 2e-17       B 8e-16      200/200          9.8e-01
+    dense kappa=1e+14 rho=1e-06          1.3e-02       x 4e-16       x 2e-16       x 2e-17       x 3e-17      200/200          9.8e-01
+    dense kappa=1e+14 rho=1e-03          1.3e-02       x 4e-16       x 4e-16       x 1e-17       x 3e-17      200/200          1.0e+00
+    dense kappa=1e+15 rho=1e-10          1.3e-01       B 5e-16       B 5e-17       B 2e-17       B 2e-16      191/200          8.9e+00
+    dense kappa=1e+15 rho=1e-06          1.3e-01       x 5e-16       x 5e-17       x 2e-17       x 3e-17      191/200          9.3e+00
+    dense kappa=1e+15 rho=1e-03          1.3e-01       x 5e-16       x 2e-17       x 1e-17       x 3e-17      191/200          9.1e+00
+    dense kappa=1e+16 rho=1e-10          9.2e-01       B 2e-16       B 2e-17       x 2e-17       B 7e-17      180/200          5.7e+01
+    dense kappa=1e+16 rho=1e-06          9.2e-01       x 2e-16       x 3e-17       x 6e-17       x 3e-17      180/200          5.5e+01
+    dense kappa=1e+16 rho=1e-03          9.2e-01       x 2e-16       x 3e-17       x 3e-17       x 2e-17      180/200          4.2e+01
+    dense rank 150 rho=1e-10             1.2e+00       x 1e-16       x 2e-16       x 5e-17       B 5e-16      150/200          5.7e+03
+    dense rank 150 rho=1e-06             1.2e+00       x 1e-16       x 2e-16       x 5e-17       B 5e-16      150/200          4.0e+07
+    dense rank 150 rho=1e-03             1.2e+00       x 1e-16       x 2e-16       x 6e-17       B 5e-16      150/200          4.3e+10
+    sparse 1% rank 150 rho=1e-10         3.7e+03       x 2e-19       x 1e-19       x 6e-20       B 3e-16      150/200          7.1e+12
+    sparse 1% rank 150 rho=1e-06         3.7e+03       x 2e-19       x 1e-19       x 1e-19       B 2e-16      150/200          1.4e+69
+    sparse 1% rank 150 rho=1e-03         3.7e+03       x 2e-19       x 2e-19         - inf       B 2e-16      150/200              inf
+    ||r*||/||b|| = 1e-10: first failure at kappa_hat*u = QR 1.2, IS-Momentum 1.2, SPIR 0.92, CQRRPT-LS n/a
+    ||r*||/||b|| = 1e-06: first failure at kappa_hat*u = QR 0.013, IS-Momentum 0.013, SPIR 0.013, CQRRPT-LS 0.013
+    ||r*||/||b|| = 0.001: first failure at kappa_hat*u = QR 0.0013, IS-Momentum 1.3e-06, SPIR 0.0013, CQRRPT-LS 0.0013
+    largest kappa_hat*u where SPIR and QR pass and CQRRPT-LS keeps full rank: 0.0131
+    smallest kappa_hat*u where CQRRPT-LS's pivoted sketch reports rank < n:   0.129
+    => N3 cutoff: kappa_hat*u >= 0.0411   (geometric mean of that bracket)
+    below the cutoff (15 cases): SPIR and QR both pass in 12; CQRRPT-LS passes in 12
+        fails below the cutoff: dense kappa=1e+13 rho=1e-03      kappa_hat^2*r*u = 1.5e+07;  ||x||/||x_ref||: SPIR 6e+04, QR 5e+04, CQRRPT-LS 6e+04 (fail, rank 200)
+        fails below the cutoff: dense kappa=1e+14 rho=1e-06      kappa_hat^2*r*u = 1.5e+06;  ||x||/||x_ref||: SPIR 6e+03, QR 7e+03, CQRRPT-LS 6e+03 (fail, rank 200)
+        fails below the cutoff: dense kappa=1e+14 rho=1e-03      kappa_hat^2*r*u = 1.5e+09;  ||x||/||x_ref||: SPIR 6e+06, QR 7e+06, CQRRPT-LS 6e+06 (fail, rank 200)
+    above the cutoff (12 cases): CQRRPT-LS passes in 8, SPIR in 1, QR in 2, IS-Momentum in 2; CQRRPT-LS is the only passing solver in 6
+        CQRRPT-LS fails above the cutoff: dense kappa=1e+15 rho=1e-06      rank 191/200, ||x||/||x_ref|| = 6e+04 (SPIR 5e+05, QR 4e+05)
+        CQRRPT-LS fails above the cutoff: dense kappa=1e+15 rho=1e-03      rank 191/200, ||x||/||x_ref|| = 6e+07 (SPIR 5e+08, QR 4e+08)
+        CQRRPT-LS fails above the cutoff: dense kappa=1e+16 rho=1e-06      rank 180/200, ||x||/||x_ref|| = 2e+05 (SPIR 1e+07, QR 3e+06)
+        CQRRPT-LS fails above the cutoff: dense kappa=1e+16 rho=1e-03      rank 180/200, ||x||/||x_ref|| = 2e+08 (SPIR 8e+09, QR 3e+09)
+
+[N4]  fastest backward-stable solver per (density, k) cell   [time(best direct) / time(best iterative)]
+     density \ k                     1                     5                    10                    25                    50
+          0.100%      SPIR(g=6) [3.04]     SPIR(g=12) [2.17]     SPIR(g=12) [1.85]     SPIR(g=12) [1.15]CQRRPT-LS(g=1.25) [0.78]
+          0.500%     SPIR(g=12) [1.76]     SPIR(g=12) [1.35]     SPIR(g=12) [1.22]CQRRPT-LS(g=1.25) [0.81]CQRRPT-LS(g=1.25) [0.58]
+          1.000%     SPIR(g=12) [1.72]     SPIR(g=12) [1.52]      SPIR(g=6) [1.47]     SPIR(g=12) [1.02]CQRRPT-LS(g=1.25) [0.85]
+          2.000%      SPIR(g=6) [1.74]      SPIR(g=6) [1.39]     SPIR(g=12) [1.35]CQRRPT-LS(g=1.25) [0.95]CQRRPT-LS(g=1.25) [0.87]
+          5.000%      SPIR(g=6) [1.54]     SPIR(g=12) [1.29]     SPIR(g=12) [1.13]CQRRPT-LS(g=1.25) [0.82]CQRRPT-LS(g=1.25) [0.65]
+         10.000%      SPIR(g=6) [1.42]CQRRPT-LS(g=1.25) [0.92]CQRRPT-LS(g=1.25) [0.90]CQRRPT-LS(g=1.25) [0.66]CQRRPT-LS(g=1.25) [0.42]
+         25.000%      SPIR(g=6) [1.27]CQRRPT-LS(g=1.25) [0.71]CQRRPT-LS(g=1.25) [0.63]CQRRPT-LS(g=1.25) [0.42]CQRRPT-LS(g=1.25) [0.26]
+        100.000%CQRRPT-LS(g=1.25) [0.98]CQRRPT-LS(g=1.25) [0.58]CQRRPT-LS(g=1.25) [0.48]CQRRPT-LS(g=1.25) [0.33]CQRRPT-LS(g=1.25) [0.25]
+    best rule 'direct iff density >= a or density*k >= b' on the grid:  a = 1, b = 0.5   (4/40 cells misrouted, mean regret 3.5%)
+    interpolated break-even density by k: k=1: 87.721%, k=5: 8.443%, k=10: 7.215%, k=25: 0.187%, k=50: n/a
+    interpolated break-even k by density: 0.100%: k=32.0 (density*k=0.032), 0.500%: k=15.5 (density*k=0.077), 1.000%: k=27.3 (density*k=0.273), 2.000%: k=21.8 (density*k=0.437), 5.000%: k=14.3 (density*k=0.714), 10.000%: k=3.7 (density*k=0.369), 25.000%: k=1.9 (density*k=0.486), 100.000%: none
+    SPIR sketch size (geometric-mean time relative to the fastest SPIR variant in each cell):
+      sparse cells where an iterative solver wins    gamma=3: 1.27x, gamma=6: 1.05x, gamma=12: 1.01x   -> gamma = 12   (19 cells)
+      all sparse cells                               gamma=3: 1.38x, gamma=6: 1.09x, gamma=12: 1.01x   -> gamma = 12   (35 cells)
+      dense cells                                    gamma=3: 1.76x, gamma=6: 1.19x, gamma=12: 1.00x   -> gamma = 12   (5 cells)
+
+[N5]  IS-Momentum backward error (worst over sketches) on the kappa x ||r*||/||b|| grid;  '!' = fails BE <= 1e-13, 'F!' = also fails forward stability
+    sparse, IS-Mom(gamma=20), k=1:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        2e-19       2e-19       2e-19       2e-18
+      kappa=1e+04        2e-19       2e-19       2e-19       2e-18
+      kappa=1e+08        2e-19       2e-19       2e-19       1e-18
+      kappa=1e+10        3e-19       2e-19       2e-19       1e-18
+    sparse, IS-Mom(gamma=20), k=10:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        2e-19       2e-19       2e-19       8e-18
+      kappa=1e+04        2e-19       2e-19       2e-19       6e-18
+      kappa=1e+08        3e-19       3e-19       2e-19       5e-18
+      kappa=1e+10        4e-19       3e-19       2e-19       5e-18
+    sparse, IS-Mom(gamma=20), k=50:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        3e-19       2e-19       2e-19       1e-17
+      kappa=1e+04        3e-19       3e-19       3e-19       6e-18
+      kappa=1e+08        3e-19       3e-19       3e-19       6e-18
+      kappa=1e+10        4e-19       4e-19       3e-19       5e-18
+    sparse, IS-Mom(gamma=4), k=1:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        3e-19       2e-19       2e-19       3e-18
+      kappa=1e+04        3e-19       2e-19       2e-19       2e-18
+      kappa=1e+08        2e-19       2e-19       2e-19       3e-18
+      kappa=1e+10        3e-19       2e-19       2e-19       2e-18
+    sparse, IS-Mom(gamma=4), k=10:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        2e-19       3e-19       2e-19       9e-18
+      kappa=1e+04        3e-19       3e-19       2e-19       7e-18
+      kappa=1e+08        3e-19       3e-19       3e-19       6e-18
+      kappa=1e+10        4e-19       3e-19       3e-19       6e-18
+    sparse, IS-Mom(gamma=4), k=50:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        3e-19       4e-19       3e-19       1e-17
+      kappa=1e+04        3e-19       4e-19       3e-19       6e-18
+      kappa=1e+08        3e-19       3e-19       5e-19       6e-18
+      kappa=1e+10        4e-19       4e-19       3e-19       6e-18
+    dense, IS-Mom(gamma=20), k=1:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        2e-19       2e-19       2e-19       2e-17
+      kappa=1e+04        6e-18       5e-18       8e-18       6e-17
+      kappa=1e+08        5e-18       1e-17       8e-16      2e-13!
+      kappa=1e+10        5e-18       7e-17       5e-14      6e-13!
+    dense, IS-Mom(gamma=20), k=10:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        2e-19       3e-19       3e-19       2e-17
+      kappa=1e+04        7e-18       7e-18       1e-17       1e-15
+      kappa=1e+08        7e-18       3e-17       2e-14      5e-12!
+      kappa=1e+10        7e-18       3e-15      1e-12!      1e-11!
+    dense, IS-Mom(gamma=20), k=50:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        4e-19       3e-19       4e-19       2e-17
+      kappa=1e+04        7e-18       8e-18       1e-17       1e-15
+      kappa=1e+08        8e-18       3e-17       3e-14      7e-12!
+      kappa=1e+10        9e-18       3e-15      2e-12!      2e-11!
+    dense, IS-Mom(gamma=4), k=1:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        4e-19       2e-19       1e-18       2e-17
+      kappa=1e+04        7e-18       7e-18       9e-18       1e-16
+      kappa=1e+08        7e-18       1e-17       1e-15      4e-13!
+      kappa=1e+10        7e-18       1e-16      1e-13!      1e-12!
+    dense, IS-Mom(gamma=4), k=10:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        9e-19       1e-18       1e-18       2e-17
+      kappa=1e+04        8e-18       8e-18       2e-17       3e-15
+      kappa=1e+08        1e-17       6e-17       4e-14      1e-11!
+      kappa=1e+10        9e-18       4e-15      3e-12!      3e-11!
+    dense, IS-Mom(gamma=4), k=50:  rows kappa, columns ||r*||/||b|| = 1e-10, 1e-06, 1e-03, 5e-01
+      kappa=1e+01        8e-18       3e-14     3e-11F!     1e-08F!
+      kappa=1e+04        1e-17       4e-14     3e-11F!     1e-08F!
+      kappa=1e+08        1e-17       4e-14     3e-11F!     7e-09F!
+      kappa=1e+10        1e-17       3e-14      3e-11!      1e-10!
+    Which Step-0 statistic separates 'IS-Momentum backward stable' from 'not'?  (rule: not stable iff statistic >= cutoff; the cutoff rejects every observed failure)
+      IS-Mom(gamma=20) P = kappa_hat * r_hat/||B||  safe cutoff     1.53e+07   stable cells rejected needlessly: 8/96   (bracket 1.51e+07 .. 1.54e+07)
+      IS-Mom(gamma=20) kappa_hat * u                safe cutoff     1.45e-10   stable cells rejected needlessly: 40/96   (bracket 1.54e-12 .. 1.37e-08)
+      IS-Mom(gamma=20) r_hat/||B||                  safe cutoff      0.00121   stable cells rejected needlessly: 36/96   (bracket 0.0012 .. 0.00121)
+      IS-Mom(gamma=4 ) P = kappa_hat * r_hat/||B||  safe cutoff       0.0181   stable cells rejected needlessly: 52/96   (bracket 0.0168 .. 0.0196)
+      IS-Mom(gamma=4 ) kappa_hat * u                safe cutoff     1.78e-15   stable cells rejected needlessly: 78/96   (bracket 1.78e-15 .. 1.78e-15)
+      IS-Mom(gamma=4 ) r_hat/||B||                  safe cutoff      0.00121   stable cells rejected needlessly: 30/96   (bracket 0.0012 .. 0.00121)
+    IS-Momentum backward-stability failures: gamma=20: 8/96, gamma=4: 14/96;  forward-stability failures: gamma=20: 0/96, gamma=4: 9/96
+    (c) forward stability only: time(fastest forward-stable IS-Momentum) / time(fastest of SPIR, CQRRPT-LS, QR)
+        competitors counted if forward stable [strict] / if forward or backward stable [relaxed]
+      sparse k=1   IS-Momentum fastest in 0/16 [strict], 0/16 [relaxed];  best ratio 1.20, median 1.40
+      sparse k=10  IS-Momentum fastest in 0/16 [strict], 0/16 [relaxed];  best ratio 1.76, median 2.08
+      sparse k=50  IS-Momentum fastest in 0/16 [strict], 0/16 [relaxed];  best ratio 2.02, median 2.18
+      dense  k=1   IS-Momentum fastest in 0/16 [strict], 0/16 [relaxed];  best ratio 1.38, median 1.51
+      dense  k=10  IS-Momentum fastest in 0/16 [strict], 0/16 [relaxed];  best ratio 3.67, median 4.13
+      dense  k=50  IS-Momentum fastest in 0/16 [strict], 0/16 [relaxed];  best ratio 7.19, median 7.30
+    scaling law on the dense family (cells with BE > 1e-15): BE(IS-Mom, gamma=20) ~ 0.00023 * u * P  (spread x10.2)  =>  BE = 1e-13 at P ~ 3.9e+06
+
+[N6 / Exp. 7]  certificate rho/u over every run of Experiments 1-6
+    rho = max over right-hand sides (identical to the flowchart's formula for k = 1):
+      backward-stable passes (1884 runs): max rho/u = 108   (99th percentile 11.3, median 0.0295)
+        QR             182 passing runs, max rho/u = 5.51
+        SPIR           863 passing runs, max rho/u = 5.37
+        CQRRPT-LS      308 passing runs, max rho/u = 9.82
+        IS-Momentum    531 passing runs, max rho/u = 108
+      backward-error failures of QR / IS-Momentum / SPIR / CQRRPT-LS (172 runs): min rho/u = 69.3
+      SAS runs (309): min rho/u = 40.8
+      cutoff that rejects every failure: rho <= 64.9 * u   (1 of the 1884 passing runs would be re-solved needlessly; bracket 60.8 .. 69.3)
+        lowest failing:  exp 3a coherent zeta=8 IS-Mom(g=20): rho/u = 69.3, BE = 1.0e-13
+        lowest failing:  exp 6 dense kappa=1e+10 rho=1e-03 k=1 IS-Mom(g=4): rho/u = 119, BE = 1.2e-13
+        lowest failing:  exp 4 dense kappa=1e+10 rho=1e-03 IS-Mom(g=20): rho/u = 139, BE = 1.3e-13
+        lowest failing:  exp 3a coherent zeta=4 IS-Mom(g=20): rho/u = 151, BE = 8.8e-13
+        lowest failing:  exp 4 dense kappa=1e+10 rho=1e-03 IS-Mom(g=4): rho/u = 199, BE = 1.4e-13
+        highest passing: exp 1 m/n=2 n=80 IS-Mom(g=20): rho/u = 108, BE = 8.3e-14
+        highest passing: exp 1 m/n=4 n=50 IS-Mom(g=4): rho/u = 60.8, BE = 5.9e-14
+        highest passing: exp 6 dense kappa=1e+10 rho=1e-03 k=1 IS-Mom(g=20): rho/u = 49.4, BE = 4.8e-14
+        highest passing: exp 4 dense kappa=1e+12 rho=1e-03 IS-Mom(g=4): rho/u = 45.6, BE = 5.8e-14
+        highest passing: exp 6 dense kappa=1e+08 rho=1e-03 k=10 IS-Mom(g=4): rho/u = 38.8, BE = 3.6e-14
+    block rho with Frobenius norms over all k right-hand sides:
+      backward-stable passes (1884 runs): max rho/u = 108   (99th percentile 7.39, median 0.0289)
+        QR             182 passing runs, max rho/u = 2.38
+        SPIR           863 passing runs, max rho/u = 1.28
+        CQRRPT-LS      308 passing runs, max rho/u = 5.21
+        IS-Momentum    531 passing runs, max rho/u = 108
+      backward-error failures of QR / IS-Momentum / SPIR / CQRRPT-LS (172 runs): min rho/u = 69.3
+      SAS runs (309): min rho/u = 40.8
+      cutoff that rejects every failure: rho <= 64.9 * u   (1 of the 1884 passing runs would be re-solved needlessly; bracket 60.8 .. 69.3)
+    blow-ups the certificate cannot see (BE <= 1e-13 but ||x|| > 1e3 ||x_ref||): 83 runs, 83 of them below the cutoff
+        exp 4 sparse 1% rank 150 rho=1e-10       SPIR(g=12)         rho/u = 2.89e-05, ||x||/||x_ref|| = 7.8e+12, kappa_hat*u = 3.7e+03
+        exp 4 sparse 1% rank 150 rho=1e-06       SPIR(g=6)          rho/u = 9.2e-05, ||x||/||x_ref|| = 1.6e+69, kappa_hat*u = 3.7e+03
+        exp 4 sparse 1% rank 150 rho=1e-06       IS-Mom(g=20)       rho/u = 0.000101, ||x||/||x_ref|| = 1.9e+20, kappa_hat*u = 3.7e+03
+        exp 4 sparse 1% rank 150 rho=1e-10       IS-Mom(g=20)       rho/u = 0.000146, ||x||/||x_ref|| = 5.8e+16, kappa_hat*u = 3.7e+03
+        exp 4 sparse 1% rank 150 rho=1e-10       SPIR(g=3)          rho/u = 0.000148, ||x||/||x_ref|| = 5.0e+13, kappa_hat*u = 3.7e+03
+        exp 4 sparse 1% rank 150 rho=1e-10       IS-Mom(g=4)        rho/u = 0.000193, ||x||/||x_ref|| = 9.3e+18, kappa_hat*u = 3.7e+03
+      of these, 62 have kappa_hat*u >= the N3 cutoff (caught by N3 before N6); 21 are below it (ill-posed: kappa^2 * r * u large, see [N3])
+    fallback candidates: 172 randomized runs on numerically full-rank problems fail the certificate.  On those problems (same sketch seed / zeta):
+      QR         is backward stable in 93/93
+      CQRRPT-LS  is backward stable in 53/93
+
+====================================================================================================
+FILL-IN-THE-BLANKS SUMMARY   [Apple M4 Max, 14 thread(s)]
+====================================================================================================
+N1   Tall & wide enough?      m/n >= 50   AND   n >= 50
+N2   Rough residual OK?       tol >= 0.01   AND   (1 + 1/tol) n <= m / 9.8
+L2   SAS                      d = ceil((1 + 1/tol) n),   zeta = 4
+S0   Shared sketch            zeta = 4   (d = 12 n)
+N3   Rank-deficient?          kappa_hat * u >= 0.0411
+L3   CQRRPT-LS                zeta = 4 (minimum safe for CQRRPT-LS itself)
+N4   Dense / many RHS?        density >= 1   OR   density * k >= 0.5
+N5   Hard / inconsistent?     kappa_hat * r_hat/||B|| >= 1.53e+07   (rejects every IS-Momentum backward-stability failure; 8/96 stable cells rejected needlessly)
+L5   SPIR                     d = 12 n,   zeta = 1 (minimum safe for SPIR itself)
+N6   Certificate              rho <= 64.9 * u   (max over all backward-stable passes 108 u, min over failures 69.3 u)
+FB   Fallback                 QR
+
+LEAF TABLE   (winner = the solver that is the fastest passing one in the most cases routed to the leaf)
+  leaf                     cases  hypothesis                                    fastest backward-stable             fastest forward-stable              
+  L2                          15  SAS                                           (SAS is not backward stable)        under 'RS <= tol': SAS (15/15 wins, 2.0x faster than exact)
+  L1                          20  Householder QR                                QR (18/20 wins)                     QR (18/20 wins)                     
+  L3                          12  CQRRPT-LS                                     CQRRPT-LS (8/12 wins, passes 8)     CQRRPT-LS (12/12 wins)              
+  L4                          87  flops: SPIR / IS-Momentum; BLAS-3: CQRRPT-LS  CQRRPT-LS (71/87 wins, passes 84)   CQRRPT-LS (41/87 wins, passes 42)   
+  L5                           8  SPIR                                          SPIR (5/8 wins)                     SPIR (8/8 wins)                     
+  L6                          65  theory: IS-Momentum (vs SPIR)                 SPIR (53/65 wins)                   SPIR (63/65 wins)                   
+  L5+L6 (backward mode)       73  SPIR                                          SPIR (58/73 wins)                   SPIR (71/73 wins)                   
+  per leaf and family: cases passed / cases, and geometric-mean time relative to the fastest passing solver
+    L1                     backward: QR 20/20 1.01x,  IS-Momentum 19/20 6.78x,  SPIR 20/20 5.21x,  CQRRPT-LS 20/20 2.47x
+    L1                     forward : QR 20/20 1.01x,  IS-Momentum 15/20 6.29x,  SPIR 19/20 5.51x,  CQRRPT-LS 10/20 2.06x
+    L3                     backward: QR 2/12 2.36x,  IS-Momentum 2/12 1.63x,  SPIR 1/12 1.14x,  CQRRPT-LS 8/12 1.00x
+    L3                     forward : QR 12/12 2.68x,  IS-Momentum 6/12 1.61x,  SPIR 6/12 1.84x,  CQRRPT-LS 12/12 1.00x
+    L4                     backward: QR 84/87 2.54x,  IS-Momentum 75/87 2.72x,  SPIR 84/87 1.94x,  CQRRPT-LS 84/87 1.03x
+    L4                     forward : QR 87/87 2.04x,  IS-Momentum 87/87 2.22x,  SPIR 85/87 1.57x,  CQRRPT-LS 42/87 1.00x
+    L5                     backward: QR 8/8 4.34x,  IS-Momentum 8/8 1.77x,  SPIR 8/8 1.09x,  CQRRPT-LS 8/8 1.24x
+    L5                     forward : QR 8/8 3.97x,  IS-Momentum 8/8 1.62x,  SPIR 8/8 1.00x,  CQRRPT-LS 0/8
+    L6                     backward: QR 65/65 4.90x,  IS-Momentum 65/65 1.88x,  SPIR 65/65 1.03x,  CQRRPT-LS 65/65 1.43x
+    L6                     forward : QR 65/65 4.76x,  IS-Momentum 65/65 1.83x,  SPIR 65/65 1.00x,  CQRRPT-LS 8/65 1.28x
+    L5+L6 (backward mode)  backward: QR 73/73 4.84x,  IS-Momentum 73/73 1.87x,  SPIR 73/73 1.04x,  CQRRPT-LS 73/73 1.41x
+    L5+L6 (backward mode)  forward : QR 73/73 4.67x,  IS-Momentum 73/73 1.80x,  SPIR 73/73 1.00x,  CQRRPT-LS 8/73 1.28x
+  forward error of backward-stable runs relative to QR's (well-posed cases, exact reference):
+    IS-Momentum  FE / FE(QR): median 0.0, max 2766;  fails 'FE <= 10 FE(QR)' in 6% of 313 backward-stable runs
+    SPIR         FE / FE(QR): median 0.3, max 31;  fails 'FE <= 10 FE(QR)' in 2% of 522 backward-stable runs
+    CQRRPT-LS    FE / FE(QR): median 29.2, max 1243;  fails 'FE <= 10 FE(QR)' in 69% of 174 backward-stable runs
+
+FLAGS   (empirical winner vs the naive flop prediction; prunable branches)
+  * Leaf 4: the flop count predicts SPIR / IS-Momentum (O(mn log 1/u) vs 3mn^2); measured winner CQRRPT-LS -> the BLAS-3 hypothesis holds, the flop prediction is contradicted.
+  * Leaf 6: theory favours IS-Momentum (no inner products); measured forward-stable winner SPIR, backward-stable winner SPIR -> N5 / Leaf 6 can be pruned (route everything to Leaf 5).
+  * IS-Momentum is faster than every backward-stable solver in 0/96 cells of Exp. 6 (0/96 if the competitors must also pass 'FE <= 10 FE(QR)') -> it never beats SPIR / CQRRPT-LS.
+  * 83 runs pass BE <= 1e-13 with ||x|| blown up > 1e3x (83 of them also pass the N6 certificate): rho cannot see rank deficiency. N3 catches 62 of them, so N3 must run before N6.
+
+raw tables, thresholds.json and summary.txt: results/flowchart_discovery_m4
+total 1290 s

@@ -1,0 +1,115 @@
+
+====================================================================================================
+DERIVED TABLES AND FITS
+====================================================================================================
+
+[N1]  fastest backward-stable solver per (m/n, n) cell   [time(QR) / time(best randomized)]
+      n \ m/n                   2                   4                  10                  50                 500
+           20           QR [0.08]           QR [0.14]           QR [0.17]           QR [0.23]           QR [0.54]
+           50           QR [0.30]           QR [0.49]           QR [0.50]           QR [0.91]         SPIR [1.64]
+           80           QR [0.54]           QR [0.52]           QR [0.96]    CQRRPT-LS [1.51]    CQRRPT-LS [2.23]
+          100           QR [0.60]           QR [0.64]    CQRRPT-LS [1.14]    CQRRPT-LS [2.23]    CQRRPT-LS [2.75]
+          200           QR [0.44]           QR [0.63]    CQRRPT-LS [1.08]    CQRRPT-LS [2.25]    CQRRPT-LS [2.71]
+          500           QR [0.43]           QR [0.83]    CQRRPT-LS [1.19]    CQRRPT-LS [2.20]                   -
+    best rule 'randomized iff m/n >= a and n >= b':  a = 10, b = 80   (2/29 cells misrouted, mean regret 2.4%)
+    brackets: the m/n crossover lies in (4, 10], the n crossover in (50, 80]
+
+[N2]  SAS (d = ceil((1 + 1/tol) n)) vs the fastest backward-stable exact solver
+    100000 x 200: exact = CQRRPT-LS(g=1.25) 57 ms;  time(SAS)/time(exact) by tol: 0.5: 0.34, 0.2: 0.40, 0.1: 0.44, 0.05: 0.59, 0.02: 0.94, 0.01: 1.62, 0.001: 13.89
+      interpolated break-even: d = m / 9.11   <=>   tol = 0.0186
+    50000 x 200: exact = CQRRPT-LS(g=1.25) 32 ms;  time(SAS)/time(exact) by tol: 0.5: 0.44, 0.2: 0.54, 0.1: 0.68, 0.05: 0.88, 0.02: 1.48, 0.01: 2.74, 0.001: 24.30
+      interpolated break-even: d = m / 9.61   <=>   tol = 0.0400
+    200000 x 100: exact = CQRRPT-LS(g=1.25) 60 ms;  time(SAS)/time(exact) by tol: 0.5: 0.46, 0.2: 0.41, 0.1: 0.44, 0.05: 0.51, 0.02: 0.54, 0.01: 0.74, 0.001: 3.80
+      interpolated break-even: d = m / 13.00   <=>   tol = 0.0065
+    main matrix alone: SAS is faster and meets RS <= tol for tol >= 0.02 (largest winning sketch: d = m / 9.8)
+    best joint rule over all shapes 'SAS iff tol >= t and (1 + 1/tol) n <= m / c':  t = 0.01, c = 9.8   (0/21 cells misrouted)
+    interpolated break-even c over shapes: 9.11, 9.61, 13.00   (max = 13.00: the conservative choice)
+
+[N4]  fastest backward-stable solver per (density, k) cell   [time(best direct) / time(best iterative)]
+     density \ k                     1                     5                    10                    25                    50
+          0.100%      SPIR(g=6) [3.31]     SPIR(g=12) [2.38]     SPIR(g=12) [1.93]     SPIR(g=12) [1.31]CQRRPT-LS(g=1.25) [0.76]
+          0.500%     SPIR(g=12) [1.68]     SPIR(g=12) [1.41]     SPIR(g=12) [1.25]CQRRPT-LS(g=1.25) [0.83]CQRRPT-LS(g=1.25) [0.60]
+          1.000%      SPIR(g=6) [1.73]     SPIR(g=12) [1.47]      SPIR(g=6) [1.42]     SPIR(g=12) [1.02]CQRRPT-LS(g=1.25) [0.89]
+          2.000%      SPIR(g=6) [1.76]     SPIR(g=12) [1.44]     SPIR(g=12) [1.38]CQRRPT-LS(g=1.25) [0.99]CQRRPT-LS(g=1.25) [0.84]
+          5.000%      SPIR(g=6) [1.55]     SPIR(g=12) [1.25]     SPIR(g=12) [1.16]CQRRPT-LS(g=1.25) [0.85]CQRRPT-LS(g=1.25) [0.63]
+         10.000%      SPIR(g=6) [1.39]     SPIR(g=12) [1.01]CQRRPT-LS(g=1.25) [0.91]CQRRPT-LS(g=1.25) [0.68]CQRRPT-LS(g=1.25) [0.48]
+         25.000%      SPIR(g=6) [1.30]CQRRPT-LS(g=1.25) [0.74]CQRRPT-LS(g=1.25) [0.62]CQRRPT-LS(g=1.25) [0.41]CQRRPT-LS(g=1.25) [0.25]
+        100.000%CQRRPT-LS(g=1.25) [0.97]CQRRPT-LS(g=1.25) [0.56]CQRRPT-LS(g=1.25) [0.46]CQRRPT-LS(g=1.25) [0.34]CQRRPT-LS(g=1.25) [0.25]
+    best rule 'direct iff density >= a or density*k >= b' on the grid:  a = 1, b = 1   (5/40 cells misrouted, mean regret 3.3%)
+    interpolated break-even density by k: k=1: 87.448%, k=5: 10.164%, k=10: 7.685%, k=25: 0.261%, k=50: n/a
+    interpolated break-even k by density: 0.100%: k=35.1 (density*k=0.035), 0.500%: k=16.6 (density*k=0.083), 1.000%: k=27.6 (density*k=0.276), 2.000%: k=24.1 (density*k=0.482), 5.000%: k=15.6 (density*k=0.778), 10.000%: k=5.2 (density*k=0.520), 25.000%: k=2.1 (density*k=0.529), 100.000%: none
+    SPIR sketch size (geometric-mean time relative to the fastest SPIR variant in each cell):
+      sparse cells where an iterative solver wins    gamma=3: 1.27x, gamma=6: 1.04x, gamma=12: 1.01x   -> gamma = 12   (20 cells)
+      all sparse cells                               gamma=3: 1.39x, gamma=6: 1.09x, gamma=12: 1.01x   -> gamma = 12   (35 cells)
+      dense cells                                    gamma=3: 1.74x, gamma=6: 1.20x, gamma=12: 1.00x   -> gamma = 12   (5 cells)
+
+[N6 / Exp. 7]  certificate rho/u over every run of Experiments 1-6
+    rho = max over right-hand sides (identical to the flowchart's formula for k = 1):
+      backward-stable passes (492 runs): max rho/u = 108   (99th percentile 11.1, median 0.0253)
+        QR              72 passing runs, max rho/u = 1.66
+        SPIR           216 passing runs, max rho/u = 0.266
+        CQRRPT-LS       72 passing runs, max rho/u = 2.89
+        IS-Momentum    132 passing runs, max rho/u = 108
+      backward-error failures of QR / IS-Momentum / SPIR / CQRRPT-LS (12 runs): min rho/u = 202
+      SAS runs (90): min rho/u = 9.59e+09
+      cutoff that rejects every failure: rho <= 148 * u   (0 of the 492 passing runs would be re-solved needlessly; bracket 108 .. 202)
+        lowest failing:  exp 1 m/n=4 n=200 IS-Mom(g=4): rho/u = 202, BE = 2.8e-13
+        lowest failing:  exp 1 m/n=2 n=100 IS-Mom(g=4): rho/u = 531, BE = 4.3e-13
+        lowest failing:  exp 1 m/n=2 n=100 IS-Mom(g=20): rho/u = 579, BE = 6.8e-13
+        lowest failing:  exp 2 200000x100 exact IS-Mom(g=4): rho/u = 1.24e+03, BE = 8.9e-13
+        lowest failing:  exp 1 m/n=50 n=50 IS-Mom(g=4): rho/u = 4.12e+03, BE = 2.5e-12
+        highest passing: exp 1 m/n=2 n=80 IS-Mom(g=20): rho/u = 108, BE = 8.3e-14
+        highest passing: exp 1 m/n=4 n=50 IS-Mom(g=4): rho/u = 60.8, BE = 5.9e-14
+        highest passing: exp 1 m/n=2 n=50 IS-Mom(g=20): rho/u = 30.7, BE = 2.2e-14
+        highest passing: exp 1 m/n=10 n=200 IS-Mom(g=4): rho/u = 22.8, BE = 3.0e-14
+        highest passing: exp 1 m/n=50 n=200 IS-Mom(g=4): rho/u = 11.7, BE = 1.6e-14
+    block rho with Frobenius norms over all k right-hand sides:
+      backward-stable passes (492 runs): max rho/u = 108   (99th percentile 5.78, median 0.0253)
+        QR              72 passing runs, max rho/u = 0.941
+        SPIR           216 passing runs, max rho/u = 0.266
+        CQRRPT-LS       72 passing runs, max rho/u = 2.89
+        IS-Momentum    132 passing runs, max rho/u = 108
+      backward-error failures of QR / IS-Momentum / SPIR / CQRRPT-LS (12 runs): min rho/u = 202
+      SAS runs (90): min rho/u = 9.59e+09
+      cutoff that rejects every failure: rho <= 148 * u   (0 of the 492 passing runs would be re-solved needlessly; bracket 108 .. 202)
+    blow-ups the certificate cannot see (BE <= 1e-13 but ||x|| > 1e3 ||x_ref||): 0 runs, 0 of them below the cutoff
+      of these, 0 have kappa_hat*u >= the N3 cutoff (caught by N3 before N6); 0 are below it (ill-posed: kappa^2 * r * u large, see [N3])
+    fallback candidates: 12 randomized runs on numerically full-rank problems fail the certificate.  On those problems (same sketch seed / zeta):
+      QR         is backward stable in 11/11
+      CQRRPT-LS  is backward stable in 11/11
+
+====================================================================================================
+FILL-IN-THE-BLANKS SUMMARY   [Apple M4 Max, 14 thread(s)]
+====================================================================================================
+N1   Tall & wide enough?      m/n >= 10   AND   n >= 80
+N2   Rough residual OK?       tol >= 0.01   AND   (1 + 1/tol) n <= m / 9.8
+L2   SAS                      d = ceil((1 + 1/tol) n),   zeta = n/a
+N4   Dense / many RHS?        density >= 1   OR   density * k >= 1
+L5   SPIR                     d = 12 n,   zeta = n/a (minimum safe for SPIR itself)
+N6   Certificate              rho <= 148 * u   (max over all backward-stable passes 108 u, min over failures 202 u)
+FB   Fallback                 QR
+
+LEAF TABLE   (winner = the solver that is the fastest passing one in the most cases routed to the leaf)
+  leaf                     cases  hypothesis                                    fastest backward-stable             fastest forward-stable              
+  L2                          15  SAS                                           (SAS is not backward stable)        under 'RS <= tol': SAS (15/15 wins, 1.9x faster than exact)
+  L1                          18  Householder QR                                QR (17/18 wins)                     QR (17/18 wins)                     
+  L4                          24  flops: SPIR / IS-Momentum; BLAS-3: CQRRPT-LS  CQRRPT-LS (23/24 wins)              SPIR (16/24 wins, passes 23)        
+  L6                          27  theory: IS-Momentum (vs SPIR)                 SPIR (20/27 wins)                   SPIR (27/27 wins)                   
+  L5+L6 (backward mode)       27  SPIR                                          SPIR (20/27 wins)                   SPIR (27/27 wins)                   
+  per leaf and family: cases passed / cases, and geometric-mean time relative to the fastest passing solver
+    L1                     backward: QR 18/18 1.03x,  IS-Momentum 17/18 6.93x,  SPIR 18/18 5.41x,  CQRRPT-LS 18/18 2.42x
+    L1                     forward : QR 18/18 1.02x,  IS-Momentum 13/18 5.91x,  SPIR 16/18 6.44x,  CQRRPT-LS 8/18 2.14x
+    L4                     backward: QR 24/24 2.25x,  IS-Momentum 24/24 2.19x,  SPIR 24/24 1.69x,  CQRRPT-LS 24/24 1.00x
+    L4                     forward : QR 24/24 1.49x,  IS-Momentum 24/24 1.54x,  SPIR 23/24 1.13x,  CQRRPT-LS 2/24 1.00x
+    L6                     backward: QR 27/27 4.62x,  IS-Momentum 27/27 1.82x,  SPIR 27/27 1.05x,  CQRRPT-LS 27/27 1.35x
+    L6                     forward : QR 27/27 4.39x,  IS-Momentum 27/27 1.73x,  SPIR 27/27 1.00x,  CQRRPT-LS 0/27
+    L5+L6 (backward mode)  backward: QR 27/27 4.62x,  IS-Momentum 27/27 1.82x,  SPIR 27/27 1.05x,  CQRRPT-LS 27/27 1.35x
+    L5+L6 (backward mode)  forward : QR 27/27 4.39x,  IS-Momentum 27/27 1.73x,  SPIR 27/27 1.00x,  CQRRPT-LS 0/27
+  forward error of backward-stable runs relative to QR's (well-posed cases, exact reference):
+    IS-Momentum  FE / FE(QR): median 0.0, max 2766;  fails 'FE <= 10 FE(QR)' in 12% of 127 backward-stable runs
+    SPIR         FE / FE(QR): median 0.3, max 31;  fails 'FE <= 10 FE(QR)' in 5% of 207 backward-stable runs
+    CQRRPT-LS    FE / FE(QR): median 30.1, max 1243;  fails 'FE <= 10 FE(QR)' in 86% of 69 backward-stable runs
+
+FLAGS   (empirical winner vs the naive flop prediction; prunable branches)
+  * Leaf 4: the flop count predicts SPIR / IS-Momentum (O(mn log 1/u) vs 3mn^2); measured winner CQRRPT-LS -> the BLAS-3 hypothesis holds, the flop prediction is contradicted.
+  * Leaf 6: theory favours IS-Momentum (no inner products); measured forward-stable winner SPIR, backward-stable winner SPIR -> N5 / Leaf 6 can be pruned (route everything to Leaf 5).

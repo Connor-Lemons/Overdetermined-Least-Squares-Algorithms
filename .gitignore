@@ -222,3 +222,6 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 .adaptive_profile.json
+
+# real_data.py downloads
+data/
